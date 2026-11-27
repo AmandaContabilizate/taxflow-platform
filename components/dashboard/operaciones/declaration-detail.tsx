@@ -498,8 +498,8 @@ export function DeclarationDetail({ declaration: d, onBack, currentUser }: Props
     ? `${general.regimeSatCode ?? ''} ${general.regimeName}`.trim()
     : null
 
-  // Actividades económicas del régimen de la declaración. Si no hay ninguna
-  // registrada no se pinta nada (no un chip vacío).
+  // Actividades del régimen vigentes en el PERIODO de la declaración (filtra el backend).
+  // Si no hay ninguna se muestra "Sin actividad registrada para este periodo".
   const actividades = (general?.activities ?? []).filter((a) => a.description?.trim())
 
   // El gate solo se decide con /general resuelto: mientras carga se muestra el
@@ -562,7 +562,8 @@ export function DeclarationDetail({ declaration: d, onBack, currentUser }: Props
                 <CiecInline rfc={rfc} ciecState={general?.ciecState ?? d.ciecState} />
               )}
             </div>
-            {actividades.length > 0 && <ActivityChips activities={actividades} />}
+            {/* Solo con /general resuelto: mientras carga no se afirma "sin actividad". */}
+            {regimeResuelto && <ActivityChips activities={actividades} />}
           </div>
         </div>
 
@@ -949,23 +950,28 @@ function MetaChip({ label, value, muted }: { label: string; value: string; muted
 /* -------------------------------------------------------------------------- */
 
 function ActivityChips({ activities }: { activities: DeclarationActivity[] }) {
+  // El backend ya filtra por la vigencia del periodo de la declaración (no la actividad de hoy).
+  const hasActivities = activities.length > 0
   return (
     <div className="flex items-start gap-2 mt-2 flex-wrap max-w-full lg:max-w-[720px]">
       <span
         className="font-semibold uppercase tracking-wide text-[10px] pt-1.5 shrink-0"
         style={{ color: 'var(--ink-500)' }}
       >
-        {activities.length > 1 ? 'Actividades económicas' : 'Actividad económica'}
+        Actividades para el periodo:
       </span>
-      {activities.map((a) => (
-        <span
-          key={a.activityId}
-          className="inline-flex px-2.5 py-1 rounded-lg text-[12px] font-bold leading-snug break-words"
-          style={{ background: 'var(--muted)', border: '1px solid var(--border)', color: 'var(--ink-900)' }}
-        >
-          {a.description}
-        </span>
-      ))}
+      <span
+        className="inline-flex px-2.5 py-1 rounded-lg text-[12px] font-bold leading-snug break-words"
+        style={
+          hasActivities
+            ? { background: 'var(--muted)', border: '1px solid var(--border)', color: 'var(--ink-900)' }
+            : { border: '1px dashed var(--border-strong, var(--border))', color: 'var(--ink-500)' }
+        }
+      >
+        {hasActivities
+          ? activities.map((a) => a.description).join(', ')
+          : 'Sin actividad registrada para este periodo'}
+      </span>
     </div>
   )
 }

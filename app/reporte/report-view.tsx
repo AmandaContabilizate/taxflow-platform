@@ -258,7 +258,10 @@ export function ReportView({
             <IdRow label="RFC" value={report.rfc} mono />
             <IdRow label="Contribuyente" value={report.legalName} />
             <IdRow label="Régimen" value={report.regimeName} />
-            <IdRow label="Actividad" value={report.activity} />
+            <IdRow
+              label="Actividades para el periodo"
+              value={report.activities?.length ? report.activities.join(', ') : report.activity}
+            />
             <IdRow label="Periodo" value={report.periodLabel} />
             <IdRow label="Ingresos del periodo" value={formatMoney(report.income)} />
             {toNumber(report.isrRetenido) ? (
