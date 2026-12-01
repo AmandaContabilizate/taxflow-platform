@@ -350,7 +350,7 @@ export const RecalculoTab = memo(function RecalculoTab({
   // subtítulo usan el universo del periodo. Otro régimen (E3) no entra al cálculo y va aparte.
   const totales = useMemo(() => totalesRecalculo(filtradas), [filtradas])
   const totalesUniverso = useMemo(() => totalesRecalculo(invoices), [invoices])
-  const hayFiltros = Boolean(origen || tipo || clasificada)
+  const hayFiltros = Boolean(origen || clasificada || (subTab === 0 && tipo))
   const sinClasificar = totalesUniverso.sinClasificar.count
 
   // Callbacks estables: las filas van con `React.memo` y solo se repinta la que cambió.

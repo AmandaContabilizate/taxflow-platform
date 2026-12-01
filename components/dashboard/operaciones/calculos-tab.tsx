@@ -26,8 +26,8 @@ interface RowSpec {
   total?: boolean
 }
 
-// Los ingresos no viven en el objeto `iva`: salen de la raíz de `isr`, que es
-// donde el backend acumula los totales del periodo (ver mergeIvaData).
+// Los ingresos vienen en `iva` (REQ-005 C-2). La fusión con los de la raíz de `isr`
+// (mergeIvaData) queda para declaraciones calculadas antes de ese cambio.
 const IVA_ROWS: RowSpec[] = [
   { id: 'iva-int', label: 'Ingresos mediante intermediarios', keys: ['totalForIntermediaries'] },
   { id: 'iva-usr', label: 'Ingresos mediante usuario', keys: ['totalForUsers'] },
@@ -421,9 +421,9 @@ export const CalculosTab = memo(function CalculosTab({
     [ivaDefinitiva, activeIvaDefinitiva],
   )
 
-  // El objeto `iva` no trae los ingresos del periodo; viven en la raíz de `isr`
-  // (totalIncomes / totalForIntermediaries / totalForUsers). Se fusionan para
-  // que la tarjeta de IVA pueda pintar sus tres primeras filas.
+  // Los ingresos vienen en `iva` (REQ-005 C-2). Se fusionan con los de la raíz de `isr`
+  // (totalIncomes / totalForIntermediaries / totalForUsers) solo para declaraciones
+  // calculadas antes del cambio.
   const ivaData = useMemo<Json | null>(() => {
     if (!iva && !isr) return null
     return {
