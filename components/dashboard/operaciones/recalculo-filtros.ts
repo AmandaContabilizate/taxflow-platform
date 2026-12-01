@@ -32,3 +32,22 @@ export function filtrarPorSeleccion(
     return true
   })
 }
+
+export function totalesRecalculo(list: DeclarationPeriodInvoice[]) {
+  const sum = (items: DeclarationPeriodInvoice[]) => ({
+    count: items.length,
+    subTotal: items.reduce((acc, i) => acc + (i.subTotal ?? 0), 0),
+    iva: items.reduce((acc, i) => acc + (i.ivaAmount ?? 0), 0),
+    total: items.reduce((acc, i) => acc + (Number.isFinite(i.total) ? i.total : 0), 0),
+  })
+  const computables = list.filter(
+    (i) => !i.isOtherRegime && !i.isPpdWithoutComplement && !i.requiresRegimeAssignment,
+  )
+  return {
+    clasificadas: sum(computables.filter((i) => i.isDeductible != null)),
+    sinClasificar: sum(computables.filter((i) => i.isDeductible == null)),
+    conjunto: sum(computables),
+    otroRegimen: sum(list.filter((i) => i.isOtherRegime)),
+    sinRegimen: sum(list.filter((i) => i.requiresRegimeAssignment)),
+  }
+}

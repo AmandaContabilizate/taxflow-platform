@@ -45,7 +45,7 @@ import {
 } from './comprobantes-tab'
 import { type ColumnKey, COLUMN_DEFS } from './column-defs'
 import { ColumnsModal, FilterSelect } from './filter-columns'
-import { filtrarPorSeleccion, particionarPorSubTab, type SubTabRecalculo } from './recalculo-filtros'
+import { filtrarPorSeleccion, particionarPorSubTab, totalesRecalculo, type SubTabRecalculo } from './recalculo-filtros'
 import { SubTabsConConteo } from './sub-tabs'
 import { CLASIFICACION_A_ACTIVO } from './parts-612'
 import { RecalcSeconds } from './recalc-seconds'
@@ -345,28 +345,13 @@ export const RecalculoTab = memo(function RecalculoTab({
     [rows],
   )
 
-  // Totales del universo del periodo (E6): sobre `invoices`, no sobre `rows`
-  // filtrados, para poder cuadrar contra la declaración. Otro régimen (E3) no
-  // entra al cálculo y se reporta aparte.
-  const totales = useMemo(() => {
-    const sum = (list: DeclarationPeriodInvoice[]) => ({
-      count: list.length,
-      subTotal: list.reduce((acc, i) => acc + (i.subTotal ?? 0), 0),
-      iva: list.reduce((acc, i) => acc + (i.ivaAmount ?? 0), 0),
-      total: list.reduce((acc, i) => acc + (Number.isFinite(i.total) ? i.total : 0), 0),
-    })
-    const computables = invoices.filter(
-      (i) => !i.isOtherRegime && !i.isPpdWithoutComplement && !i.requiresRegimeAssignment,
-    )
-    return {
-      clasificadas: sum(computables.filter((i) => i.isDeductible != null)),
-      sinClasificar: sum(computables.filter((i) => i.isDeductible == null)),
-      conjunto: sum(computables),
-      otroRegimen: sum(invoices.filter((i) => i.isOtherRegime)),
-      sinRegimen: sum(invoices.filter((i) => i.requiresRegimeAssignment)),
-    }
-  }, [invoices])
-  const sinClasificar = totales.sinClasificar.count
+  // E6: las tarjetas siguen a la pestaña activa y a los filtros de selección, como la franja de
+  // Comprobantes (REQ-005 CA4); la búsqueda de texto no las afecta, igual que allá. El aviso y el
+  // subtítulo usan el universo del periodo. Otro régimen (E3) no entra al cálculo y va aparte.
+  const totales = useMemo(() => totalesRecalculo(filtradas), [filtradas])
+  const totalesUniverso = useMemo(() => totalesRecalculo(invoices), [invoices])
+  const hayFiltros = Boolean(origen || tipo || clasificada)
+  const sinClasificar = totalesUniverso.sinClasificar.count
 
   // Callbacks estables: las filas van con `React.memo` y solo se repinta la que cambió.
   const patch = useCallback(
@@ -626,7 +611,7 @@ export const RecalculoTab = memo(function RecalculoTab({
             </Note>
           )}
 
-          {!recalc.running && sinClasificar === totales.conjunto.count && totales.conjunto.count > 0 && (
+          {!recalc.running && sinClasificar === totalesUniverso.conjunto.count && totalesUniverso.conjunto.count > 0 && (
             <Note tone="info">
               Ningún comprobante de este período está clasificado todavía. Recalcula primero sin
               ajustes: el clasificador necesita esa primera corrida para poder aplicar correcciones
@@ -659,7 +644,7 @@ export const RecalculoTab = memo(function RecalculoTab({
                   ? 'Cargando comprobantes…'
                   : listError
                     ? 'No pudimos cargar los comprobantes del período.'
-                    : `${totales.conjunto.count} comprobantes entran al cálculo${sinClasificar > 0 ? ` · ${sinClasificar} sin clasificar` : ''}`}
+                    : `${totalesUniverso.conjunto.count} comprobantes entran al cálculo${sinClasificar > 0 ? ` · ${sinClasificar} sin clasificar` : ''}`}
               </p>
             </div>
             <button
@@ -672,7 +657,16 @@ export const RecalculoTab = memo(function RecalculoTab({
             </button>
           </div>
 
-          {!loading && !listError && invoices.length > 0 && <TotalesRecalculo totales={totales} />}
+          {!loading && !listError && invoices.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              {hayFiltros && (
+                <p className="text-[11px]" style={{ color: 'var(--ink-500)' }}>
+                  Totales con los filtros aplicados
+                </p>
+              )}
+              <TotalesRecalculo totales={totales} />
+            </div>
+          )}
 
           {/* Filtros del tab de comprobantes, reutilizados aquí pero aplicados
               en cliente (ver `rows`): el EP de recálculo no los soporta. */}
@@ -705,7 +699,7 @@ export const RecalculoTab = memo(function RecalculoTab({
                 ['false', 'Sin clasificar'],
               ]}
             />
-            {(origen || tipo || clasificada) && (
+            {hayFiltros && (
               <button
                 onClick={() => {
                   setOrigen('')
@@ -1499,7 +1493,7 @@ function BloqueTotales({ label, t }: { label: string; t: TotalesBloque }) {
 }
 
 /**
- * Totales del universo del periodo (E6): tres bloques que cuadran contra la
+ * Totales de lo que muestran pestaña y filtros (E6, REQ-005 CA4): tres bloques que cuadran contra la
  * declaración (clasificadas + sin clasificar = conjunto) y un cuarto,
  * separado, para las facturas de otro régimen (E3) que no entran al cálculo.
  */
