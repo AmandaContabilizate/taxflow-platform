@@ -52,6 +52,7 @@ import { QuitarCfdiTerceros, SubirCfdiTercerosButton } from './subir-cfdi-tercer
 import { useUrlState } from '../url-state'
 import { type ColumnKey, COLUMN_DEFS, type ColumnDef } from './column-defs'
 import { ColumnsModal, FilterSelect } from './filter-columns'
+import { SubTabsConConteo } from './sub-tabs'
 
 const TAKE = 100
 
@@ -1187,26 +1188,15 @@ export const ComprobantesTab = memo(function ComprobantesTab({
           )}
         </div>
 
-        <div className="flex p-1 rounded-xl" style={{ background: 'var(--muted)', border: '1px solid var(--border)' }}>
-          {[
+        <SubTabsConConteo
+          items={[
             ['CFDIs Normales', page.total],
             ['CFDIs de Retenciones', retPage.total],
-          ].map(([t, n], i) => (
-            <button
-              key={t}
-              onClick={() => setSubTab(i)}
-              className="flex-1 px-4 py-2 rounded-lg text-[13px] font-bold transition"
-              style={
-                i === subTab
-                  ? { background: 'var(--card)', color: 'var(--ink-900)', boxShadow: 'var(--sh-1)' }
-                  : { background: 'transparent', color: 'var(--ink-500)' }
-              }
-            >
-              {t}
-              {!loading && <span className="ml-1.5 font-semibold opacity-70">({n})</span>}
-            </button>
-          ))}
-        </div>
+          ]}
+          active={subTab}
+          onChange={setSubTab}
+          showCounts={!loading}
+        />
 
         {vista.error ? (
           <div className="py-8 text-center flex flex-col items-center gap-2">

@@ -45,9 +45,11 @@ import {
 } from './comprobantes-tab'
 import { type ColumnKey, COLUMN_DEFS } from './column-defs'
 import { ColumnsModal, FilterSelect } from './filter-columns'
+import { filtrarPorSeleccion, particionarPorSubTab, type SubTabRecalculo } from './recalculo-filtros'
+import { SubTabsConConteo } from './sub-tabs'
 import { CLASIFICACION_A_ACTIVO } from './parts-612'
 import { RecalcSeconds } from './recalc-seconds'
-import { MONO } from '../constants'
+import { DISPLAY, MONO } from '../constants'
 import { Badge, Card } from '../ui'
 import { useUrlState } from '../url-state'
 
@@ -196,6 +198,7 @@ export const RecalculoTab = memo(function RecalculoTab({
   const [origen, setOrigen] = useState<'' | 'true' | 'false'>('')
   const [tipo, setTipo] = useState('')
   const [clasificada, setClasificada] = useState<'' | 'true' | 'false'>('')
+  const [subTab, setSubTab] = useState<SubTabRecalculo>(0)
   const [columnsModalOpen, setColumnsModalOpen] = useState(false)
 
   // Selección de columnas persistida en la URL con prefijo propio (`rcols`):
@@ -301,17 +304,23 @@ export const RecalculoTab = memo(function RecalculoTab({
     [pending],
   )
 
+  const partes = useMemo(() => particionarPorSubTab(invoices), [invoices])
+
+  // Filas de la pestaña activa con los tres filtros de selección, antes de la búsqueda de texto.
+  const filtradasPorPestana = useMemo(
+    () => ({
+      normales: filtrarPorSeleccion(partes.normales, { origen, tipo, clasificada }, 0),
+      retenciones: filtrarPorSeleccion(partes.retenciones, { origen, tipo, clasificada }, 1),
+    }),
+    [partes, origen, tipo, clasificada],
+  )
+  const filtradas = subTab === 1 ? filtradasPorPestana.retenciones : filtradasPorPestana.normales
+
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return invoices
+    return filtradas
       .filter((i) => {
         if (soloProblemas && i.isDeductible !== false && i.isDeductible != null) return false
-        if (origen && i.isIssued !== (origen === 'true')) return false
-        if (tipo && i.tipoComprobante !== Number(tipo)) return false
-        // "clasificada" ↔ isDeductible == null: sin clasificar es null, clasificado no lo es.
-        const sinClasificar = i.isDeductible == null
-        if (clasificada === 'true' && sinClasificar) return false
-        if (clasificada === 'false' && !sinClasificar) return false
         if (!q) return true
         return [
           i.uuid,
@@ -327,7 +336,7 @@ export const RecalculoTab = memo(function RecalculoTab({
       })
       // Ascendente por fecha, mismo criterio que el default de comprobantes.
       .sort((a, b) => a.invoiceDate.localeCompare(b.invoiceDate))
-  }, [invoices, query, soloProblemas, origen, tipo, clasificada])
+  }, [filtradas, query, soloProblemas])
 
   // Suma de los comprobantes que quedaron visibles con el filtro puesto; el
   // universo completo del periodo es `invoices`, no esto.
@@ -642,7 +651,7 @@ export const RecalculoTab = memo(function RecalculoTab({
         <div className="p-5 flex flex-col gap-4">
           <div className="flex items-start justify-between gap-3 flex-wrap">
             <div>
-              <h3 className="text-[17px] font-extrabold" style={{ color: 'var(--ink-900)' }}>
+              <h3 className="text-[17px] font-extrabold" style={{ ...DISPLAY, color: 'var(--ink-900)' }}>
                 Comprobantes del período y su clasificación
               </h3>
               <p className="text-[13px] mt-0.5" style={{ color: 'var(--ink-500)' }}>
@@ -678,12 +687,14 @@ export const RecalculoTab = memo(function RecalculoTab({
                 ['false', 'Recibidas'],
               ]}
             />
-            <FilterSelect
-              label="Tipo de comprobante"
-              value={tipo}
-              onChange={setTipo}
-              options={[['', 'Todos'], ...TIPO_COMPROBANTE_OPTIONS]}
-            />
+            {subTab === 0 && (
+              <FilterSelect
+                label="Tipo de comprobante"
+                value={tipo}
+                onChange={setTipo}
+                options={[['', 'Todos'], ...TIPO_COMPROBANTE_OPTIONS]}
+              />
+            )}
             <FilterSelect
               label="Clasificación"
               value={clasificada}
@@ -708,6 +719,16 @@ export const RecalculoTab = memo(function RecalculoTab({
               </button>
             )}
           </div>
+
+          <SubTabsConConteo
+            items={[
+              ['CFDIs Normales', filtradasPorPestana.normales.length],
+              ['CFDIs de Retenciones', filtradasPorPestana.retenciones.length],
+            ]}
+            active={subTab}
+            onChange={(i) => setSubTab(i === 1 ? 1 : 0)}
+            showCounts={!loading}
+          />
 
           <div className="flex flex-wrap gap-3 items-center">
             <div className="relative flex-1 min-w-[240px]">
@@ -765,9 +786,11 @@ export const RecalculoTab = memo(function RecalculoTab({
             </div>
           ) : rows.length === 0 ? (
             <div className="text-center py-10 text-[13px]" style={{ color: 'var(--ink-500)' }}>
-              {invoices.length === 0
-                ? 'No hay comprobantes en este período para el régimen de la declaración.'
-                : 'Ningún comprobante coincide con el filtro.'}
+              {subTab === 1 && partes.retenciones.length === 0
+                ? 'No hay CFDIs de retenciones en este período.'
+                : invoices.length === 0
+                  ? 'No hay comprobantes en este período para el régimen de la declaración.'
+                  : 'Ningún comprobante coincide con el filtro.'}
             </div>
           ) : (
             <>
