@@ -12,8 +12,8 @@ export function LatePaymentCharges({ latePayment }: { latePayment: LatePayment |
   if (!latePayment) return null
   const lp = latePayment
   const rows: Array<[string, LatePaymentTax]> = []
-  if (lp.isr) rows.push(['ISR', lp.isr])
-  if (lp.iva) rows.push(['IVA', lp.iva])
+  if (lp.isr && Math.round(lp.isr.tax) !== 0) rows.push(['ISR', lp.isr])
+  if (lp.iva && Math.round(lp.iva.tax) !== 0) rows.push(['IVA', lp.iva])
 
   return (
     <section
@@ -25,8 +25,8 @@ export function LatePaymentCharges({ latePayment }: { latePayment: LatePayment |
           Si pagas hoy ({day(lp.paymentDate)})
         </h3>
         <p className="text-[12.5px] mt-1" style={{ color: 'var(--ink-500)' }}>
-          Venció el {day(lp.dueDate)} · {lp.surchargeMonths} meses de recargos · factor de
-          actualización <span style={MONO}>{lp.updateFactor}</span>
+          Venció el {day(lp.dueDate)} · {lp.surchargeMonths} {lp.surchargeMonths === 1 ? 'mes' : 'meses'} de recargos · factor de
+          actualización <span style={MONO}>{lp.updateFactor.toFixed(4)}</span>
         </p>
       </div>
 
@@ -66,13 +66,6 @@ export function LatePaymentCharges({ latePayment }: { latePayment: LatePayment |
         </table>
       </div>
 
-      {lp.warnings.length > 0 && (
-        <ul className="px-5 pt-3 text-[12.5px] list-disc list-inside" style={{ color: 'var(--danger)' }}>
-          {lp.warnings.map((w) => (
-            <li key={w}>{w}</li>
-          ))}
-        </ul>
-      )}
 
       <p className="px-5 py-3 text-[12px]" style={{ color: 'var(--ink-500)' }}>
         Estimado con el INPC publicado y la tasa de recargos vigente. El monto exacto lo calcula el

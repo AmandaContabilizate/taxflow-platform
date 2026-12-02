@@ -35,10 +35,9 @@ import {
   type ReportDetailBlock,
   type ReportDetailRow,
 } from '@/features/declaration-report/types'
-
 import { LatePaymentCharges } from '@/components/dashboard/declaraciones/late-payment-charges'
 
-type View ='main' | 'authorized' | 'question' | 'sent' | 'closed'
+type View = 'main' | 'authorized' | 'question' | 'sent' | 'closed'
 
 /** Estatus en los que la declaración ya está presentada ante el SAT. */
 const SUBMITTED_STATUS = new Set([3, 5, 7, 8])
