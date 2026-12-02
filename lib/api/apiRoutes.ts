@@ -936,6 +936,22 @@ export const API_ROUTES = {
     HISTORY: (taxpayerId: number, skip = 0, take = 100) =>
       `/history?taxpayerId=${taxpayerId}&skip=${skip}&take=${take}`,
   },
+  // Canje de SAC por baja de régimen. apiType "regime_cancellations" (Procedures).
+  // Lectura: ServicioCliente.ReadRegimeCancelled · opciones y canje: ServicioCliente.RedeemRegimeCancelled.
+  REGIME_CANCELLATIONS: {
+    // GET · maestro: una fila por contribuyente. status = pending | redeemed | all; q = RFC / correo / nombre.
+    TAXPAYERS: (p: { status: string; q?: string; page: number; pageSize: number }) => {
+      const qs = new URLSearchParams({ status: p.status, page: String(p.page), pageSize: String(p.pageSize) })
+      if (p.q) qs.set("q", p.q)
+      return `/taxpayers?${qs.toString()}`
+    },
+    // GET · créditos cancelados (pendientes y canjeados) de un contribuyente.
+    CREDITS: (taxpayerId: number) => `?status=all&taxpayerId=${taxpayerId}&page=1&pageSize=100`,
+    // GET · opciones válidas hoy para una declaración cancelada (mismas reglas del canje).
+    OPTIONS: (declarationId: number) => `/${declarationId}/options`,
+    // POST · canje. Una sola vez por declaración (409 REGIME_CANCELLATION_ALREADY_REDEEMED).
+    REDEEM: (declarationId: number) => `/${declarationId}/redeem`,
+  },
   // Baja lógica de contribuyente (Identity, origin/dev) extendida para gerencia comercial.
   // apiType "taxpayer_deactivation". Claims Contador.DeactivateTaxpayer o GerenciaComercial.CancelCliente.
   TAXPAYER_DEACTIVATION: {

@@ -668,6 +668,9 @@ export const MODULE_CLAIMS: Record<string, string[]> = {
     'GerenciaComercial.CancelDeclaraciones',
     'GerenciaComercial.CancelCliente',
     'GerenciaComercial.ReactivarCancelaciones',
+    // Canje de SAC por baja de régimen (sub-módulo cancelaciones/canje-baja-regimen, rol SacManager).
+    'ServicioCliente.ReadRegimeCancelled',
+    'ServicioCliente.RedeemRegimeCancelled',
   ],
   comisiones: [
     'Comercial.ReadOwnCommissions',
