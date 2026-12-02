@@ -36,7 +36,9 @@ import {
   type ReportDetailRow,
 } from '@/features/declaration-report/types'
 
-type View = 'main' | 'authorized' | 'question' | 'sent' | 'closed'
+import { LatePaymentCharges } from '@/components/dashboard/declaraciones/late-payment-charges'
+
+type View ='main' | 'authorized' | 'question' | 'sent' | 'closed'
 
 /** Estatus en los que la declaración ya está presentada ante el SAT. */
 const SUBMITTED_STATUS = new Set([3, 5, 7, 8])
@@ -255,6 +257,10 @@ export function ReportView({
                 </p>
               </div>
             )}
+          </div>
+
+          <div className="mx-6 mt-4 empty:hidden">
+            <LatePaymentCharges latePayment={report.latePayment} />
           </div>
 
           {report.ivaNoAplica && (

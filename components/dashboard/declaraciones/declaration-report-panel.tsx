@@ -23,6 +23,7 @@ import {
 } from '@/features/declaration-report/types'
 import { DISPLAY } from '../constants'
 import { Badge } from '../ui'
+import { LatePaymentCharges } from './late-payment-charges'
 
 type View = 'main' | 'authorized' | 'sent'
 
@@ -162,6 +163,8 @@ export function DeclarationReportPanel({
           </p>
         )}
       </div>
+
+      <LatePaymentCharges latePayment={report.latePayment} />
 
       {/* Contexto del periodo, en una rejilla compacta. */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
