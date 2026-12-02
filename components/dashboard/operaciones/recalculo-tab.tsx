@@ -45,9 +45,11 @@ import {
 } from './comprobantes-tab'
 import { type ColumnKey, COLUMN_DEFS } from './column-defs'
 import { ColumnsModal, FilterSelect } from './filter-columns'
+import { filtrarPorSeleccion, particionarPorSubTab, totalesRecalculo, type SubTabRecalculo } from './recalculo-filtros'
+import { SubTabsConConteo } from './sub-tabs'
 import { CLASIFICACION_A_ACTIVO } from './parts-612'
 import { RecalcSeconds } from './recalc-seconds'
-import { MONO } from '../constants'
+import { DISPLAY, MONO } from '../constants'
 import { Badge, Card } from '../ui'
 import { useUrlState } from '../url-state'
 
@@ -196,6 +198,7 @@ export const RecalculoTab = memo(function RecalculoTab({
   const [origen, setOrigen] = useState<'' | 'true' | 'false'>('')
   const [tipo, setTipo] = useState('')
   const [clasificada, setClasificada] = useState<'' | 'true' | 'false'>('')
+  const [subTab, setSubTab] = useState<SubTabRecalculo>(0)
   const [columnsModalOpen, setColumnsModalOpen] = useState(false)
 
   // Selección de columnas persistida en la URL con prefijo propio (`rcols`):
@@ -301,17 +304,23 @@ export const RecalculoTab = memo(function RecalculoTab({
     [pending],
   )
 
+  const partes = useMemo(() => particionarPorSubTab(invoices), [invoices])
+
+  // Filas de la pestaña activa con los tres filtros de selección, antes de la búsqueda de texto.
+  const filtradasPorPestana = useMemo(
+    () => ({
+      normales: filtrarPorSeleccion(partes.normales, { origen, tipo, clasificada }, 0),
+      retenciones: filtrarPorSeleccion(partes.retenciones, { origen, tipo, clasificada }, 1),
+    }),
+    [partes, origen, tipo, clasificada],
+  )
+  const filtradas = subTab === 1 ? filtradasPorPestana.retenciones : filtradasPorPestana.normales
+
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return invoices
+    return filtradas
       .filter((i) => {
         if (soloProblemas && i.isDeductible !== false && i.isDeductible != null) return false
-        if (origen && i.isIssued !== (origen === 'true')) return false
-        if (tipo && i.tipoComprobante !== Number(tipo)) return false
-        // "clasificada" ↔ isDeductible == null: sin clasificar es null, clasificado no lo es.
-        const sinClasificar = i.isDeductible == null
-        if (clasificada === 'true' && sinClasificar) return false
-        if (clasificada === 'false' && !sinClasificar) return false
         if (!q) return true
         return [
           i.uuid,
@@ -327,7 +336,7 @@ export const RecalculoTab = memo(function RecalculoTab({
       })
       // Ascendente por fecha, mismo criterio que el default de comprobantes.
       .sort((a, b) => a.invoiceDate.localeCompare(b.invoiceDate))
-  }, [invoices, query, soloProblemas, origen, tipo, clasificada])
+  }, [filtradas, query, soloProblemas])
 
   // Suma de los comprobantes que quedaron visibles con el filtro puesto; el
   // universo completo del periodo es `invoices`, no esto.
@@ -336,28 +345,13 @@ export const RecalculoTab = memo(function RecalculoTab({
     [rows],
   )
 
-  // Totales del universo del periodo (E6): sobre `invoices`, no sobre `rows`
-  // filtrados, para poder cuadrar contra la declaración. Otro régimen (E3) no
-  // entra al cálculo y se reporta aparte.
-  const totales = useMemo(() => {
-    const sum = (list: DeclarationPeriodInvoice[]) => ({
-      count: list.length,
-      subTotal: list.reduce((acc, i) => acc + (i.subTotal ?? 0), 0),
-      iva: list.reduce((acc, i) => acc + (i.ivaAmount ?? 0), 0),
-      total: list.reduce((acc, i) => acc + (Number.isFinite(i.total) ? i.total : 0), 0),
-    })
-    const computables = invoices.filter(
-      (i) => !i.isOtherRegime && !i.isPpdWithoutComplement && !i.requiresRegimeAssignment,
-    )
-    return {
-      clasificadas: sum(computables.filter((i) => i.isDeductible != null)),
-      sinClasificar: sum(computables.filter((i) => i.isDeductible == null)),
-      conjunto: sum(computables),
-      otroRegimen: sum(invoices.filter((i) => i.isOtherRegime)),
-      sinRegimen: sum(invoices.filter((i) => i.requiresRegimeAssignment)),
-    }
-  }, [invoices])
-  const sinClasificar = totales.sinClasificar.count
+  // E6: las tarjetas siguen a la pestaña activa y a los filtros de selección, como la franja de
+  // Comprobantes (REQ-005 CA4); la búsqueda de texto no las afecta, igual que allá. El aviso y el
+  // subtítulo usan el universo del periodo. Otro régimen (E3) no entra al cálculo y va aparte.
+  const totales = useMemo(() => totalesRecalculo(filtradas), [filtradas])
+  const totalesUniverso = useMemo(() => totalesRecalculo(invoices), [invoices])
+  const hayFiltros = Boolean(origen || clasificada || (subTab === 0 && tipo))
+  const sinClasificar = totalesUniverso.sinClasificar.count
 
   // Callbacks estables: las filas van con `React.memo` y solo se repinta la que cambió.
   const patch = useCallback(
@@ -617,7 +611,7 @@ export const RecalculoTab = memo(function RecalculoTab({
             </Note>
           )}
 
-          {!recalc.running && sinClasificar === totales.conjunto.count && totales.conjunto.count > 0 && (
+          {!recalc.running && sinClasificar === totalesUniverso.conjunto.count && totalesUniverso.conjunto.count > 0 && (
             <Note tone="info">
               Ningún comprobante de este período está clasificado todavía. Recalcula primero sin
               ajustes: el clasificador necesita esa primera corrida para poder aplicar correcciones
@@ -642,7 +636,7 @@ export const RecalculoTab = memo(function RecalculoTab({
         <div className="p-5 flex flex-col gap-4">
           <div className="flex items-start justify-between gap-3 flex-wrap">
             <div>
-              <h3 className="text-[17px] font-extrabold" style={{ color: 'var(--ink-900)' }}>
+              <h3 className="text-[17px] font-extrabold" style={{ ...DISPLAY, color: 'var(--ink-900)' }}>
                 Comprobantes del período y su clasificación
               </h3>
               <p className="text-[13px] mt-0.5" style={{ color: 'var(--ink-500)' }}>
@@ -650,7 +644,7 @@ export const RecalculoTab = memo(function RecalculoTab({
                   ? 'Cargando comprobantes…'
                   : listError
                     ? 'No pudimos cargar los comprobantes del período.'
-                    : `${totales.conjunto.count} comprobantes entran al cálculo${sinClasificar > 0 ? ` · ${sinClasificar} sin clasificar` : ''}`}
+                    : `${totalesUniverso.conjunto.count} comprobantes entran al cálculo${sinClasificar > 0 ? ` · ${sinClasificar} sin clasificar` : ''}`}
               </p>
             </div>
             <button
@@ -663,7 +657,16 @@ export const RecalculoTab = memo(function RecalculoTab({
             </button>
           </div>
 
-          {!loading && !listError && invoices.length > 0 && <TotalesRecalculo totales={totales} />}
+          {!loading && !listError && invoices.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              {hayFiltros && (
+                <p className="text-[11px]" style={{ color: 'var(--ink-500)' }}>
+                  Totales con los filtros aplicados
+                </p>
+              )}
+              <TotalesRecalculo totales={totales} />
+            </div>
+          )}
 
           {/* Filtros del tab de comprobantes, reutilizados aquí pero aplicados
               en cliente (ver `rows`): el EP de recálculo no los soporta. */}
@@ -678,12 +681,14 @@ export const RecalculoTab = memo(function RecalculoTab({
                 ['false', 'Recibidas'],
               ]}
             />
-            <FilterSelect
-              label="Tipo de comprobante"
-              value={tipo}
-              onChange={setTipo}
-              options={[['', 'Todos'], ...TIPO_COMPROBANTE_OPTIONS]}
-            />
+            {subTab === 0 && (
+              <FilterSelect
+                label="Tipo de comprobante"
+                value={tipo}
+                onChange={setTipo}
+                options={[['', 'Todos'], ...TIPO_COMPROBANTE_OPTIONS]}
+              />
+            )}
             <FilterSelect
               label="Clasificación"
               value={clasificada}
@@ -694,7 +699,7 @@ export const RecalculoTab = memo(function RecalculoTab({
                 ['false', 'Sin clasificar'],
               ]}
             />
-            {(origen || tipo || clasificada) && (
+            {hayFiltros && (
               <button
                 onClick={() => {
                   setOrigen('')
@@ -708,6 +713,16 @@ export const RecalculoTab = memo(function RecalculoTab({
               </button>
             )}
           </div>
+
+          <SubTabsConConteo
+            items={[
+              ['CFDIs Normales', filtradasPorPestana.normales.length],
+              ['CFDIs de Retenciones', filtradasPorPestana.retenciones.length],
+            ]}
+            active={subTab}
+            onChange={(i) => setSubTab(i === 1 ? 1 : 0)}
+            showCounts={!loading}
+          />
 
           <div className="flex flex-wrap gap-3 items-center">
             <div className="relative flex-1 min-w-[240px]">
@@ -765,9 +780,11 @@ export const RecalculoTab = memo(function RecalculoTab({
             </div>
           ) : rows.length === 0 ? (
             <div className="text-center py-10 text-[13px]" style={{ color: 'var(--ink-500)' }}>
-              {invoices.length === 0
-                ? 'No hay comprobantes en este período para el régimen de la declaración.'
-                : 'Ningún comprobante coincide con el filtro.'}
+              {subTab === 1 && partes.retenciones.length === 0
+                ? 'No hay CFDIs de retenciones en este período.'
+                : invoices.length === 0
+                  ? 'No hay comprobantes en este período para el régimen de la declaración.'
+                  : 'Ningún comprobante coincide con el filtro.'}
             </div>
           ) : (
             <>
@@ -1476,7 +1493,7 @@ function BloqueTotales({ label, t }: { label: string; t: TotalesBloque }) {
 }
 
 /**
- * Totales del universo del periodo (E6): tres bloques que cuadran contra la
+ * Totales de lo que muestran pestaña y filtros (E6, REQ-005 CA4): tres bloques que cuadran contra la
  * declaración (clasificadas + sin clasificar = conjunto) y un cuarto,
  * separado, para las facturas de otro régimen (E3) que no entran al cálculo.
  */
