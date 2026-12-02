@@ -8,6 +8,7 @@ import {
   useInvalidateCancellationTaxpayer,
 } from '@/features/cancellations/hooks/useCancellationQueries'
 import type { CancellationDeclaration, CancellationTaxpayer } from '@/features/cancellations/types'
+import { CanjeBajaRegimenView, READ_REGIME_CANCELLED_CLAIM } from '../canje-baja-regimen/canje-view'
 import { CancelDeclarationsModal } from '../cancelaciones/cancel-declarations-modal'
 import { CancelTaxpayerModal } from '../cancelaciones/cancel-taxpayer-modal'
 import { type DeclarationFilters, DeclarationsTable } from '../cancelaciones/declarations-table'
@@ -22,13 +23,51 @@ import { numParam, useUrlState } from '../url-state'
 
 const TABS = ['Declaraciones', 'Historial']
 
+const VISTAS = ['Cancelación comercial', 'Canje por baja de régimen']
+
 /**
- * VENTAS → Cancelaciones (gerencia comercial): baja lógica de declaraciones sueltas y de clientes,
+ * VENTAS → Cancelaciones. Dos vistas según los permisos: la cancelación comercial (gerencia de ventas) y el
+ * canje por baja de régimen (servicio al cliente, ModuleKey `cancelaciones/canje-baja-regimen`). Con ambos
+ * permisos se elige con pestañas (`vista=canje` en la URL); con uno solo se abre directo.
+ */
+export function CancelacionesScreen() {
+  const { params, setParams } = useUrlState()
+  const canCommercial =
+    useHasPermission(CANCEL_DECLARATIONS_CLAIM) ||
+    useHasPermission(CANCEL_TAXPAYER_CLAIM) ||
+    useHasPermission(REACTIVATE_CLAIM)
+  const canCanje = useHasPermission(READ_REGIME_CANCELLED_CLAIM)
+
+  if (!canCommercial && !canCanje) {
+    return (
+      <Card>
+        <NoAccessState />
+      </Card>
+    )
+  }
+  if (!canCanje) return <CancelacionComercialView />
+  if (!canCommercial) return <CanjeBajaRegimenView />
+
+  const vista = params.get('vista') === 'canje' ? 1 : 0
+  return (
+    <div className="flex flex-col gap-4 max-w-full">
+      <Tabs
+        items={VISTAS}
+        active={vista}
+        onChange={(i) => setParams({ vista: i === 1 ? 'canje' : null }, { replace: true })}
+      />
+      {vista === 1 ? <CanjeBajaRegimenView /> : <CancelacionComercialView />}
+    </div>
+  )
+}
+
+/**
+ * Cancelación comercial (gerencia comercial): baja lógica de declaraciones sueltas y de clientes,
  * con historial y reactivación. Estado navegable en la URL: `q`/`skip` (búsqueda), `tp` + `rfc`
  * (contribuyente abierto; el RFC permite rehidratar la ficha al entrar por link directo),
  * `tab`, y los filtros de la tabla (`regimen`, `year`, `estatus`, `cancelables`).
  */
-export function CancelacionesScreen() {
+function CancelacionComercialView() {
   const { params, setParams } = useUrlState()
   // El menú ya lo oculta sin claims, pero `?s=cancelaciones` a mano no.
   const canCancelDeclarations = useHasPermission(CANCEL_DECLARATIONS_CLAIM)
