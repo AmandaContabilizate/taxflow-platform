@@ -17,6 +17,9 @@ export interface DeclarationCalculations {
   /** Código SAT ("625", "626"): decide qué parser se aplica a `iva`/`isr` (E3). */
   regimeSatCode?: string | null;
   regimeName?: string | null;
+  /** 612 médico: sus servicios están exentos y el IVA no se toma en cuenta. */
+  ivaNoAplica?: boolean;
+  ivaNoAplicaActividad?: string | null;
 }
 
 /** Montos del backend: number o string decimal ("438.49"). */
@@ -175,8 +178,22 @@ export interface DeclarationInvoice {
   usedInDeclarations?: InvoiceUsage[] | null;
   /** E3: factura de otro régimen del contribuyente, visible pero no computable. */
   esOtroRegimen: boolean;
+  /** CFDI a cuenta de terceros subido a mano: importes de la parte del contribuyente. */
+  esACuentaTerceros?: boolean;
   /** PPD sin complemento: descargada, visible, pero no computable hasta que se pague. Independiente de esOtroRegimen. */
   esPpdSinComplemento: boolean;
+  /**
+   * Sin régimen en el XML (recibidas 3.3) y el contribuyente tiene varios regímenes:
+   * visible, no computable hasta que el contador la asigne a un régimen.
+   */
+  requiresRegimeAssignment?: boolean;
+  /** Versión del CFDI: "3.3", "4.0" (retenciones: "1.0", "2.0"). */
+  cfdiVersion?: string | null;
+  /**
+   * Complementos que trae el XML (sin el timbre fiscal), ya leídos por DownloadFispal. Ausente o vacío =
+   * ninguno conocido (puede ser una factura anterior al registro de complementos).
+   */
+  complements?: InvoiceComplement[] | null;
   wayOfPaymentId: number | null;
   paymentMethodId: number | null;
   /** `Catalogs.PaymentMethod.Code` (PUE/PPD). */
@@ -645,6 +662,161 @@ export interface VentaDetalleStripe {
 export interface DeclarationReportLink {
   url: string;
   token: string;
+}
+
+/**
+ * Un complemento del comprobante (agrupado por tipo). `status`: "processed" = hay datos deserializados,
+ * "unsupported" = solo se sabe que viene en el XML, "failed" = vino pero no se pudo leer.
+ * `hasDetail`: se puede abrir el modal con lo deserializado (ecc11/ecc12, nómina).
+ */
+export interface InvoiceComplement {
+  typeId: number;
+  /** `Catalogs.CfdiComplementType.Code`: "ecc12", "nomina12", "ine"… También es el `{typeCode}` del detalle. */
+  code: string;
+  name: string;
+  status: "processed" | "unsupported" | "failed";
+  hasDetail: boolean;
+  /** Veces que aparece en el XML (un mismo complemento puede repetirse por concepto). */
+  count: number;
+}
+
+export interface FuelWalletTax {
+  tax: string;
+  rate: number | string;
+  amount: number | string;
+}
+
+export interface FuelWalletItem {
+  identifier: string;
+  operationDate: string;
+  stationRfc: string;
+  stationKey: string;
+  fuelName: string;
+  fuelType: string | null;
+  tar: string | null;
+  productKey: string | null;
+  unit: string | null;
+  quantity: number | string;
+  unitValue: number | string;
+  amount: number | string;
+  operationNumber: string;
+  taxes: FuelWalletTax[];
+}
+
+/** Resumen por monedero (`identifier`): litros, consumo e impuestos de sus líneas. */
+export interface FuelWalletTotal {
+  identifier: string;
+  operations: number;
+  quantity: number | string;
+  amount: number | string;
+  taxes: number | string;
+}
+
+export interface FuelWalletDetail {
+  /** "1.1" | "1.2". */
+  version: string;
+  operationType: string;
+  accountNumber: string;
+  subTotal: number | string;
+  total: number | string;
+  wallets: FuelWalletTotal[];
+  items: FuelWalletItem[];
+}
+
+export interface NominaDetail {
+  /** "O" ordinaria | "E" extraordinaria. */
+  payRoleType: string;
+  paymentDate: string;
+  paymentStartDate: string;
+  paymentEndDate: string;
+  paidDays: number | string;
+  totalPerceptions: number | string;
+  totalDeductions: number | string;
+  totalAnotherPays: number | string;
+  totalTaxesWithheld: number | string;
+  perceptions: { code: string; concept: string; taxed: number | string; exempt: number | string }[];
+  deductions: { type: string; key: string; concept: string; amount: number | string }[];
+  /** Detalle extendido: ausente/vacío en nóminas anteriores a su lectura. */
+  emitter?: NominaEmitter | null;
+  receptor?: NominaReceptor | null;
+  otherPayments?: NominaOtherPayment[] | null;
+  disabilities?: { days: number; type: string; amount: number | string | null }[] | null;
+  overtimes?: { perceptionConcept: string; days: number; type: string; hours: number; amount: number | string }[] | null;
+  stockOptions?: { perceptionConcept: string; marketValue: number | string; grantPrice: number | string }[] | null;
+  severance?: {
+    totalPaid: number | string;
+    yearsOfService: number;
+    lastMonthlySalary: number | string;
+    accruableIncome: number | string;
+    nonAccruableIncome: number | string;
+  } | null;
+  retirement?: {
+    lumpSum: number | string | null;
+    installment: number | string | null;
+    daily: number | string | null;
+    accruableIncome: number | string;
+    nonAccruableIncome: number | string;
+  } | null;
+}
+
+export interface NominaEmitter {
+  curp: string | null;
+  employerRegistration: string | null;
+  originEmployerRfc: string | null;
+  /** Origen del recurso (IP | IF | IM) si es entidad del sector público. */
+  resourceOrigin: string | null;
+  ownResourceAmount: number | string | null;
+}
+
+export interface NominaReceptor {
+  curp: string;
+  socialSecurityNumber: string | null;
+  employeeNumber: string;
+  department: string | null;
+  jobTitle: string | null;
+  employmentStartDate: string | null;
+  seniority: string | null;
+  baseSalary: number | string | null;
+  dailyIntegratedSalary: number | string | null;
+  isUnionized: boolean | null;
+  contractType: string;
+  workdayType: string | null;
+  regimeType: string;
+  payFrequency: string;
+  riskLevel: string | null;
+  bank: string | null;
+  bankAccount: string | null;
+  state: string;
+  subcontracts: { taxId: string; timePercentage: number | string }[];
+}
+
+export interface NominaOtherPayment {
+  type: string;
+  key: string;
+  concept: string;
+  amount: number | string;
+  subsidyCaused: number | string | null;
+  balanceInFavor: number | string | null;
+  balanceYear: number | null;
+  remainingBalance: number | string | null;
+}
+
+/** INE 1.0/1.1 (proceso electoral). */
+export interface IneDetail {
+  version: string;
+  processType: string;
+  committeeType: string | null;
+  accountingId: number | null;
+  entities: { key: string; scope: string | null; accountings: number[] }[];
+}
+
+/** `GET declarations/{id}/invoices/{invoiceId}/complements/{typeCode}`: solo viene el bloque del tipo pedido. */
+export interface InvoiceComplementDetail {
+  code: string;
+  name: string;
+  fuelWallet: FuelWalletDetail | null;
+  nomina: NominaDetail | null;
+  ine?: IneDetail | null;
 }
 
 /** `GET declarations/{id}/invoices/{invoiceId}/xml-url`: SAS de solo lectura al XML del CFDI. */

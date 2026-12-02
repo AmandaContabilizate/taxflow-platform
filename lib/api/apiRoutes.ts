@@ -441,6 +441,7 @@ export const API_ROUTES = {
       isIssued?: boolean
       invoiceTypeId?: number
       clasificada?: boolean
+      deduccionPersonal?: boolean
       skip?: number
       take?: number
       sortBy?: "invoiceDate" | "total"
@@ -459,6 +460,7 @@ export const API_ROUTES = {
       if (params.isIssued != null) qs.set("isIssued", String(params.isIssued))
       if (params.invoiceTypeId != null) qs.set("invoiceTypeId", String(params.invoiceTypeId))
       if (params.clasificada != null) qs.set("clasificada", String(params.clasificada))
+      if (params.deduccionPersonal) qs.set("deduccionPersonal", "true")
       qs.set("skip", String(params.skip ?? 0))
       qs.set("take", String(params.take ?? 100))
       if (params.sortBy) qs.set("sortBy", params.sortBy)
@@ -468,10 +470,17 @@ export const API_ROUTES = {
       if (params.includeTotals === false) qs.set("includeTotals", "false")
       return `/${params.declarationId}${params.consulta ? "/consulta" : ""}/invoices?${qs.toString()}`
     },
+    // GET declarations_reports. Ingresos capturados a mano (sin CFDI), sin paginar.
+    MANUAL_INCOMES: (declarationId: number, consulta = false) =>
+      `/${declarationId}${consulta ? "/consulta" : ""}/manual-incomes`,
     // GET declarations_reports. URL SAS de solo lectura (10 min) al XML del CFDI en el Blob, para
     // abrirlo desde la pestaña Comprobantes. Se pide en cada clic: no cachear la URL.
     INVOICE_XML_URL: (params: { declarationId: number; invoiceId: number; consulta?: boolean }) =>
       `/${params.declarationId}${params.consulta ? "/consulta" : ""}/invoices/${params.invoiceId}/xml-url`,
+    // GET declarations_reports. Detalle deserializado de un complemento del CFDI (ecc11/ecc12, nómina);
+    // {typeCode} = `code` de Complements[] en la lista de comprobantes.
+    INVOICE_COMPLEMENT: (params: { declarationId: number; invoiceId: number; typeCode: string; consulta?: boolean }) =>
+      `/${params.declarationId}${params.consulta ? "/consulta" : ""}/invoices/${params.invoiceId}/complements/${encodeURIComponent(params.typeCode)}`,
     // SOLO las constancias de retención del periodo, paginadas sobre su propio
     // universo. Misma forma de respuesta que INVOICES (PagedResult) con
     // esRetencion/totalRetenido/retenciones ya poblados.
@@ -710,6 +719,15 @@ export const API_ROUTES = {
     COMMENTS: (declarationId: number) => `/${declarationId}/comments`,
     COMMENTS_READ: (declarationId: number) => `/${declarationId}/comments/read`,
     RECALCULATE: "/recalculate",
+    THIRD_PARTY_INVOICES: (declarationId: number) =>
+      `/${declarationId}/third-party-invoices`,
+    THIRD_PARTY_INVOICE: (declarationId: number, invoiceId: number) =>
+      `/${declarationId}/third-party-invoices/${invoiceId}`,
+    MANUAL_INCOMES: (declarationId: number) => `/${declarationId}/manual-incomes`,
+    MANUAL_INCOME: (declarationId: number, id: number) => `/${declarationId}/manual-incomes/${id}`,
+    // Un CFDI, un régimen: asigna la factura al régimen de la declaración.
+    ASSIGN_INVOICE_REGIME: (declarationId: number, invoiceId: number) =>
+      `/${declarationId}/invoices/${invoiceId}/assign-regime`,
     ISSUED_INVOICES_DECLARATION: (p: DeclarationPeriodInvoicesParams) =>
       `/issued-invoices-declaration${periodInvoicesQuery(p)}`,
     RECEIVED_INVOICES_DECLARATION: (p: DeclarationPeriodInvoicesParams) =>
@@ -923,6 +941,22 @@ export const API_ROUTES = {
     // GET cancellations_reports · bitácora del RFC: TaxpayerDeactivation + DeclarationLog con Source gerencia-%.
     HISTORY: (taxpayerId: number, skip = 0, take = 100) =>
       `/history?taxpayerId=${taxpayerId}&skip=${skip}&take=${take}`,
+  },
+  // Canje de SAC por baja de régimen. apiType "regime_cancellations" (Procedures).
+  // Lectura: ServicioCliente.ReadRegimeCancelled · opciones y canje: ServicioCliente.RedeemRegimeCancelled.
+  REGIME_CANCELLATIONS: {
+    // GET · maestro: una fila por contribuyente. status = pending | redeemed | all; q = RFC / correo / nombre.
+    TAXPAYERS: (p: { status: string; q?: string; page: number; pageSize: number }) => {
+      const qs = new URLSearchParams({ status: p.status, page: String(p.page), pageSize: String(p.pageSize) })
+      if (p.q) qs.set("q", p.q)
+      return `/taxpayers?${qs.toString()}`
+    },
+    // GET · créditos cancelados (pendientes y canjeados) de un contribuyente.
+    CREDITS: (taxpayerId: number) => `?status=all&taxpayerId=${taxpayerId}&page=1&pageSize=100`,
+    // GET · opciones válidas hoy para una declaración cancelada (mismas reglas del canje).
+    OPTIONS: (declarationId: number) => `/${declarationId}/options`,
+    // POST · canje. Una sola vez por declaración (409 REGIME_CANCELLATION_ALREADY_REDEEMED).
+    REDEEM: (declarationId: number) => `/${declarationId}/redeem`,
   },
   // Baja lógica de contribuyente (Identity, origin/dev) extendida para gerencia comercial.
   // apiType "taxpayer_deactivation". Claims Contador.DeactivateTaxpayer o GerenciaComercial.CancelCliente.

@@ -35,6 +35,8 @@ export async function getDeclarationInvoices(params: {
   invoiceTypeId?: number;
   /** true = clasificados, false = sin clasificar, omitir = todos. */
   clasificada?: boolean;
+  /** true = solo deducciones personales (clasificación 'Deducción personal – X'). */
+  deduccionPersonal?: boolean;
   skip?: number;
   take?: number;
   /** Lista blanca server-side (E2); default invoiceDate/asc reproduce el orden anterior. */
@@ -63,6 +65,7 @@ export async function getDeclarationInvoices(params: {
     isIssued,
     invoiceTypeId,
     clasificada,
+    deduccionPersonal,
     skip = 0,
     take = 100,
     sortBy,
@@ -90,6 +93,7 @@ export async function getDeclarationInvoices(params: {
         isIssued,
         invoiceTypeId,
         clasificada,
+        deduccionPersonal,
         skip,
         take,
         sortBy,
