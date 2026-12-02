@@ -198,6 +198,7 @@ export function useDeclarationInvoices(
           isIssued: filters.isIssued ?? undefined,
           invoiceTypeId: filters.invoiceTypeId ?? undefined,
           clasificada: filters.clasificada ?? undefined,
+          deduccionPersonal: filters.deduccionPersonal || undefined,
           sortBy: filters.sortBy,
           sortDir: filters.sortDir,
           skip,

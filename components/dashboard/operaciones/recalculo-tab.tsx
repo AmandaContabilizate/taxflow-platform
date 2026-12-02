@@ -197,7 +197,7 @@ export const RecalculoTab = memo(function RecalculoTab({
   // soporta y ya trae el universo completo del periodo en memoria.
   const [origen, setOrigen] = useState<'' | 'true' | 'false'>('')
   const [tipo, setTipo] = useState('')
-  const [clasificada, setClasificada] = useState<'' | 'true' | 'false'>('')
+  const [clasificada, setClasificada] = useState<'' | 'true' | 'false' | 'deduccion'>('')
   const [subTab, setSubTab] = useState<SubTabRecalculo>(0)
   const [columnsModalOpen, setColumnsModalOpen] = useState(false)
 
@@ -697,6 +697,7 @@ export const RecalculoTab = memo(function RecalculoTab({
                 ['', 'Todos'],
                 ['true', 'Clasificados'],
                 ['false', 'Sin clasificar'],
+                ['deduccion', 'Deducciones personales'],
               ]}
             />
             {hayFiltros && (

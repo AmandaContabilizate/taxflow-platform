@@ -46,6 +46,7 @@ const RECIBIDAS: InvoiceFilterKey = {
   isIssued: false,
   invoiceTypeId: null,
   clasificada: null,
+  deduccionPersonal: false,
   sortBy: 'invoiceDate',
   sortDir: 'asc',
 }
