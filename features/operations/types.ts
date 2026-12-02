@@ -736,6 +736,78 @@ export interface NominaDetail {
   totalTaxesWithheld: number | string;
   perceptions: { code: string; concept: string; taxed: number | string; exempt: number | string }[];
   deductions: { type: string; key: string; concept: string; amount: number | string }[];
+  /** Detalle extendido: ausente/vacío en nóminas anteriores a su lectura. */
+  emitter?: NominaEmitter | null;
+  receptor?: NominaReceptor | null;
+  otherPayments?: NominaOtherPayment[] | null;
+  disabilities?: { days: number; type: string; amount: number | string | null }[] | null;
+  overtimes?: { perceptionConcept: string; days: number; type: string; hours: number; amount: number | string }[] | null;
+  stockOptions?: { perceptionConcept: string; marketValue: number | string; grantPrice: number | string }[] | null;
+  severance?: {
+    totalPaid: number | string;
+    yearsOfService: number;
+    lastMonthlySalary: number | string;
+    accruableIncome: number | string;
+    nonAccruableIncome: number | string;
+  } | null;
+  retirement?: {
+    lumpSum: number | string | null;
+    installment: number | string | null;
+    daily: number | string | null;
+    accruableIncome: number | string;
+    nonAccruableIncome: number | string;
+  } | null;
+}
+
+export interface NominaEmitter {
+  curp: string | null;
+  employerRegistration: string | null;
+  originEmployerRfc: string | null;
+  /** Origen del recurso (IP | IF | IM) si es entidad del sector público. */
+  resourceOrigin: string | null;
+  ownResourceAmount: number | string | null;
+}
+
+export interface NominaReceptor {
+  curp: string;
+  socialSecurityNumber: string | null;
+  employeeNumber: string;
+  department: string | null;
+  jobTitle: string | null;
+  employmentStartDate: string | null;
+  seniority: string | null;
+  baseSalary: number | string | null;
+  dailyIntegratedSalary: number | string | null;
+  isUnionized: boolean | null;
+  contractType: string;
+  workdayType: string | null;
+  regimeType: string;
+  payFrequency: string;
+  riskLevel: string | null;
+  bank: string | null;
+  bankAccount: string | null;
+  state: string;
+  subcontracts: { taxId: string; timePercentage: number | string }[];
+}
+
+export interface NominaOtherPayment {
+  type: string;
+  key: string;
+  concept: string;
+  amount: number | string;
+  subsidyCaused: number | string | null;
+  balanceInFavor: number | string | null;
+  balanceYear: number | null;
+  remainingBalance: number | string | null;
+}
+
+/** INE 1.0/1.1 (proceso electoral). */
+export interface IneDetail {
+  version: string;
+  processType: string;
+  committeeType: string | null;
+  accountingId: number | null;
+  entities: { key: string; scope: string | null; accountings: number[] }[];
 }
 
 /** `GET declarations/{id}/invoices/{invoiceId}/complements/{typeCode}`: solo viene el bloque del tipo pedido. */
@@ -744,6 +816,7 @@ export interface InvoiceComplementDetail {
   name: string;
   fuelWallet: FuelWalletDetail | null;
   nomina: NominaDetail | null;
+  ine?: IneDetail | null;
 }
 
 /** `GET declarations/{id}/invoices/{invoiceId}/xml-url`: SAS de solo lectura al XML del CFDI. */

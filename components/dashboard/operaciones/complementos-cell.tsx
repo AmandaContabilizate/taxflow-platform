@@ -6,6 +6,7 @@ import { Modal } from '@/components/dashboard/modal'
 import { getInvoiceComplement } from '@/features/operations/actions/getInvoiceComplement.action'
 import type {
   FuelWalletDetail,
+  IneDetail,
   InvoiceComplement,
   InvoiceComplementDetail,
   NominaDetail,
@@ -161,6 +162,7 @@ function ComplementoDetalleModal({
       )}
       {detail?.fuelWallet && <FuelWalletView data={detail.fuelWallet} />}
       {detail?.nomina && <NominaView data={detail.nomina} />}
+      {detail?.ine && <IneView data={detail.ine} />}
     </Modal>
   )
 }
@@ -363,6 +365,208 @@ function NominaView({ data }: { data: NominaDetail }) {
           </div>
         </section>
       </div>
+
+      <NominaExtendedView data={data} />
+    </div>
+  )
+}
+
+const yesNo = (v: boolean | null | undefined) => (v == null ? '—' : v ? 'Sí' : 'No')
+
+/** Detalle que solo traen las nóminas ya leídas por completo; si no hay nada, no pinta nada. */
+function NominaExtendedView({ data }: { data: NominaDetail }) {
+  const r = data.receptor
+  const e = data.emitter
+  const otros = data.otherPayments ?? []
+  const incapacidades = data.disabilities ?? []
+  const horas = data.overtimes ?? []
+  const acciones = data.stockOptions ?? []
+  const hasAny = r || e || otros.length > 0 || incapacidades.length > 0 || horas.length > 0 || acciones.length > 0 || data.severance || data.retirement
+  if (!hasAny) return null
+
+  return (
+    <div className="flex flex-col gap-5 border-t pt-5" style={{ borderColor: 'var(--border)' }}>
+      {r && (
+        <section>
+          <h3 className="text-[13px] font-extrabold mb-2" style={{ color: 'var(--ink-900)' }}>Trabajador</h3>
+          <div className="flex flex-wrap gap-x-8 gap-y-3">
+            <Field label="CURP">{r.curp}</Field>
+            <Field label="Número de empleado">{r.employeeNumber}</Field>
+            <Field label="NSS">{r.socialSecurityNumber ?? '—'}</Field>
+            <Field label="Puesto">{r.jobTitle ?? '—'}</Field>
+            <Field label="Departamento">{r.department ?? '—'}</Field>
+            <Field label="Inicio de relación">{r.employmentStartDate ? dateOnly(r.employmentStartDate) : '—'}</Field>
+            <Field label="Antigüedad">{r.seniority ?? '—'}</Field>
+            <Field label="Sindicalizado">{yesNo(r.isUnionized)}</Field>
+            <Field label="Contrato">{r.contractType}</Field>
+            <Field label="Jornada">{r.workdayType ?? '—'}</Field>
+            <Field label="Régimen">{r.regimeType}</Field>
+            <Field label="Periodicidad">{r.payFrequency}</Field>
+            <Field label="Riesgo de puesto">{r.riskLevel ?? '—'}</Field>
+            <Field label="Salario base">{r.baseSalary == null ? '—' : money(r.baseSalary)}</Field>
+            <Field label="Salario diario integrado">{r.dailyIntegratedSalary == null ? '—' : money(r.dailyIntegratedSalary)}</Field>
+            <Field label="Banco">{r.bank ?? '—'}</Field>
+            <Field label="Cuenta">{r.bankAccount ?? '—'}</Field>
+            <Field label="Entidad federativa">{r.state}</Field>
+          </div>
+          {r.subcontracts.length > 0 && (
+            <p className="mt-2 text-[12.5px]" style={{ color: 'var(--ink-700)' }}>
+              Subcontratación: {r.subcontracts.map((s) => `${s.taxId} (${toNumber(s.timePercentage)}%)`).join(' · ')}
+            </p>
+          )}
+        </section>
+      )}
+
+      {e && (
+        <section>
+          <h3 className="text-[13px] font-extrabold mb-2" style={{ color: 'var(--ink-900)' }}>Patrón</h3>
+          <div className="flex flex-wrap gap-x-8 gap-y-3">
+            <Field label="CURP">{e.curp ?? '—'}</Field>
+            <Field label="Registro patronal">{e.employerRegistration ?? '—'}</Field>
+            <Field label="RFC patrón origen">{e.originEmployerRfc ?? '—'}</Field>
+            <Field label="Origen del recurso">{e.resourceOrigin ?? '—'}</Field>
+            <Field label="Recurso propio">{e.ownResourceAmount == null ? '—' : money(e.ownResourceAmount)}</Field>
+          </div>
+        </section>
+      )}
+
+      {otros.length > 0 && (
+        <section>
+          <h3 className="text-[13px] font-extrabold mb-2" style={{ color: 'var(--ink-900)' }}>Otros pagos ({otros.length})</h3>
+          <div className="overflow-x-auto rounded-lg border" style={{ borderColor: 'var(--border)' }}>
+            <table className="w-full">
+              <thead style={{ background: 'var(--card)', color: 'var(--ink-700)' }}>
+                <tr>
+                  <th className={TH}>Concepto</th>
+                  <th className={`${TH} text-right`}>Importe</th>
+                  <th className={TH}>Detalle</th>
+                </tr>
+              </thead>
+              <tbody>
+                {otros.map((o, i) => (
+                  <tr key={`${o.key}-${i}`} style={{ borderTop: '1px solid var(--border)' }}>
+                    <td className={TD}>
+                      {o.concept}
+                      <div className="text-[11px]" style={{ color: 'var(--ink-500)' }}>Tipo SAT {o.type} · {o.key}</div>
+                    </td>
+                    <td className={`${TD} text-right`} style={MONO}>{money(o.amount)}</td>
+                    <td className={TD}>
+                      {o.subsidyCaused != null && <div>Subsidio causado {money(o.subsidyCaused)}</div>}
+                      {o.balanceInFavor != null && (
+                        <div>
+                          Saldo a favor {money(o.balanceInFavor)} ({o.balanceYear}) · remanente {money(o.remainingBalance)}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {horas.length > 0 && (
+        <section>
+          <h3 className="text-[13px] font-extrabold mb-2" style={{ color: 'var(--ink-900)' }}>Horas extra ({horas.length})</h3>
+          <div className="overflow-x-auto rounded-lg border" style={{ borderColor: 'var(--border)' }}>
+            <table className="w-full">
+              <thead style={{ background: 'var(--card)', color: 'var(--ink-700)' }}>
+                <tr>
+                  <th className={TH}>Percepción</th>
+                  <th className={TH}>Tipo</th>
+                  <th className={`${TH} text-right`}>Días</th>
+                  <th className={`${TH} text-right`}>Horas</th>
+                  <th className={`${TH} text-right`}>Pagado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {horas.map((h, i) => (
+                  <tr key={i} style={{ borderTop: '1px solid var(--border)' }}>
+                    <td className={TD}>{h.perceptionConcept}</td>
+                    <td className={TD}>{h.type}</td>
+                    <td className={`${TD} text-right`}>{h.days}</td>
+                    <td className={`${TD} text-right`}>{h.hours}</td>
+                    <td className={`${TD} text-right`} style={MONO}>{money(h.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {(acciones.length > 0 || incapacidades.length > 0 || data.severance || data.retirement) && (
+        <section className="flex flex-col gap-1.5 text-[12.5px]" style={{ color: 'var(--ink-700)' }}>
+          {acciones.map((a, i) => (
+            <div key={`a${i}`}>
+              <strong>Acciones o títulos</strong> ({a.perceptionConcept}): valor de mercado {money(a.marketValue)}, precio al otorgarse {money(a.grantPrice)}
+            </div>
+          ))}
+          {incapacidades.map((d, i) => (
+            <div key={`d${i}`}>
+              <strong>Incapacidad</strong> tipo {d.type}: {d.days} día(s){d.amount != null ? `, ${money(d.amount)}` : ''}
+            </div>
+          ))}
+          {data.severance && (
+            <div>
+              <strong>Separación / indemnización</strong>: pagado {money(data.severance.totalPaid)}, {data.severance.yearsOfService} año(s) de servicio, último sueldo mensual {money(data.severance.lastMonthlySalary)}, acumulable {money(data.severance.accruableIncome)}, no acumulable {money(data.severance.nonAccruableIncome)}
+            </div>
+          )}
+          {data.retirement && (
+            <div>
+              <strong>Jubilación / pensión / retiro</strong>:
+              {data.retirement.lumpSum != null ? ` una exhibición ${money(data.retirement.lumpSum)},` : ''}
+              {data.retirement.installment != null ? ` parcialidad ${money(data.retirement.installment)},` : ''}
+              {data.retirement.daily != null ? ` monto diario ${money(data.retirement.daily)},` : ''}
+              {' '}acumulable {money(data.retirement.accruableIncome)}, no acumulable {money(data.retirement.nonAccruableIncome)}
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}
+
+function IneView({ data }: { data: IneDetail }) {
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap gap-x-8 gap-y-3">
+        <Field label="Versión">{data.version}</Field>
+        <Field label="Tipo de proceso">{data.processType}</Field>
+        <Field label="Tipo de comité">{data.committeeType ?? '—'}</Field>
+        <Field label="Id de contabilidad">{data.accountingId ?? '—'}</Field>
+      </div>
+
+      <section>
+        <h3 className="text-[13px] font-extrabold mb-2" style={{ color: 'var(--ink-900)' }}>
+          Entidades ({data.entities.length})
+        </h3>
+        {data.entities.length === 0 ? (
+          <p className="text-[12.5px]" style={{ color: 'var(--ink-500)' }}>El complemento no trae entidades.</p>
+        ) : (
+          <div className="overflow-x-auto rounded-lg border" style={{ borderColor: 'var(--border)' }}>
+            <table className="w-full">
+              <thead style={{ background: 'var(--card)', color: 'var(--ink-700)' }}>
+                <tr>
+                  <th className={TH}>Entidad</th>
+                  <th className={TH}>Ámbito</th>
+                  <th className={TH}>Contabilidades</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.entities.map((e, i) => (
+                  <tr key={`${e.key}-${i}`} style={{ borderTop: '1px solid var(--border)' }}>
+                    <td className={TD} style={MONO}>{e.key}</td>
+                    <td className={TD}>{e.scope ?? '—'}</td>
+                    <td className={TD} style={MONO}>{e.accountings.length === 0 ? '—' : e.accountings.join(', ')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   )
 }
