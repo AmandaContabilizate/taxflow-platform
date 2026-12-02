@@ -50,7 +50,8 @@ import { Badge, Card } from '../ui'
 import { IngresosManualesPanel } from './ingresos-manuales-panel'
 import { QuitarCfdiTerceros, SubirCfdiTercerosButton } from './subir-cfdi-terceros-modal'
 import { useUrlState } from '../url-state'
-import { type ColumnKey, COLUMN_DEFS, type ColumnDef } from './column-defs'
+import { type ColumnKey, COMPROBANTES_COLUMN_DEFS, type ColumnDef } from './column-defs'
+import { ComplementosCell } from './complementos-cell'
 import { ColumnsModal, FilterSelect } from './filter-columns'
 import { SubTabsConConteo } from './sub-tabs'
 
@@ -91,6 +92,7 @@ const DEFAULT_COLUMNS: ColumnKey[] = [
   'regimenReceptor',
   'usadaEn',
   'version',
+  'complementos',
 ]
 
 const money = (v: string | number | null) => {
@@ -684,6 +686,7 @@ const InvoiceRow = memo(function InvoiceRow({
   onLoadConcepts: (invoiceId: number) => void
 }) {
   const desfasada = inv.esNomina && inv.fechaPagoNomina
+  const xmlCtx = useContext(XmlLinkContext)
   return (
     <tr
       style={{
@@ -810,6 +813,14 @@ const InvoiceRow = memo(function InvoiceRow({
           {col.key === 'version' && (
             <span style={{ color: 'var(--ink-700)' }}>{inv.cfdiVersion ?? '—'}</span>
           )}
+          {col.key === 'complementos' && (
+            <ComplementosCell
+              complements={inv.complements}
+              declarationId={xmlCtx?.declarationId ?? 0}
+              invoiceId={inv.invoiceId}
+              consulta={xmlCtx?.consulta ?? false}
+            />
+          )}
         </td>
       ))}
     </tr>
@@ -878,7 +889,7 @@ export const ComprobantesTab = memo(function ComprobantesTab({
     if (rawCols == null) return DEFAULT_COLUMNS
     if (rawCols === 'none') return []
     const set = new Set(rawCols.split(','))
-    return COLUMN_DEFS.map((d) => d.key).filter((k) => set.has(k))
+    return COMPROBANTES_COLUMN_DEFS.map((d) => d.key).filter((k) => set.has(k))
   }, [rawCols])
 
   const setSelectedCols = (next: ColumnKey[]) => {
@@ -892,7 +903,7 @@ export const ComprobantesTab = memo(function ComprobantesTab({
     if (tipo === '2') set.add('iva')
     return set
   }, [selectedCols, tipo])
-  const visibleColumns = useMemo(() => COLUMN_DEFS.filter((d) => effectiveColSet.has(d.key)), [effectiveColSet])
+  const visibleColumns = useMemo(() => COMPROBANTES_COLUMN_DEFS.filter((d) => effectiveColSet.has(d.key)), [effectiveColSet])
 
   // Filtros del EP (sin paginación): son la clave de caché de cada universo. Cambiar
   // uno reinicia la página de los DOS (ver `onFilter`), porque el `total` cambia en ambos.
@@ -1394,7 +1405,7 @@ export const ComprobantesTab = memo(function ComprobantesTab({
       <ColumnsModal
         open={columnsModalOpen}
         onOpenChange={setColumnsModalOpen}
-        defs={COLUMN_DEFS}
+        defs={COMPROBANTES_COLUMN_DEFS}
         selected={selectedCols}
         onChange={setSelectedCols}
         fixedColumnsHint="Fecha y Folio / UUID siempre se muestran."

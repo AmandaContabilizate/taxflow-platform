@@ -189,6 +189,11 @@ export interface DeclarationInvoice {
   requiresRegimeAssignment?: boolean;
   /** Versión del CFDI: "3.3", "4.0" (retenciones: "1.0", "2.0"). */
   cfdiVersion?: string | null;
+  /**
+   * Complementos que trae el XML (sin el timbre fiscal), ya leídos por DownloadFispal. Ausente o vacío =
+   * ninguno conocido (puede ser una factura anterior al registro de complementos).
+   */
+  complements?: InvoiceComplement[] | null;
   wayOfPaymentId: number | null;
   paymentMethodId: number | null;
   /** `Catalogs.PaymentMethod.Code` (PUE/PPD). */
@@ -657,6 +662,88 @@ export interface VentaDetalleStripe {
 export interface DeclarationReportLink {
   url: string;
   token: string;
+}
+
+/**
+ * Un complemento del comprobante (agrupado por tipo). `status`: "processed" = hay datos deserializados,
+ * "unsupported" = solo se sabe que viene en el XML, "failed" = vino pero no se pudo leer.
+ * `hasDetail`: se puede abrir el modal con lo deserializado (ecc11/ecc12, nómina).
+ */
+export interface InvoiceComplement {
+  typeId: number;
+  /** `Catalogs.CfdiComplementType.Code`: "ecc12", "nomina12", "ine"… También es el `{typeCode}` del detalle. */
+  code: string;
+  name: string;
+  status: "processed" | "unsupported" | "failed";
+  hasDetail: boolean;
+  /** Veces que aparece en el XML (un mismo complemento puede repetirse por concepto). */
+  count: number;
+}
+
+export interface FuelWalletTax {
+  tax: string;
+  rate: number | string;
+  amount: number | string;
+}
+
+export interface FuelWalletItem {
+  identifier: string;
+  operationDate: string;
+  stationRfc: string;
+  stationKey: string;
+  fuelName: string;
+  fuelType: string | null;
+  tar: string | null;
+  productKey: string | null;
+  unit: string | null;
+  quantity: number | string;
+  unitValue: number | string;
+  amount: number | string;
+  operationNumber: string;
+  taxes: FuelWalletTax[];
+}
+
+/** Resumen por monedero (`identifier`): litros, consumo e impuestos de sus líneas. */
+export interface FuelWalletTotal {
+  identifier: string;
+  operations: number;
+  quantity: number | string;
+  amount: number | string;
+  taxes: number | string;
+}
+
+export interface FuelWalletDetail {
+  /** "1.1" | "1.2". */
+  version: string;
+  operationType: string;
+  accountNumber: string;
+  subTotal: number | string;
+  total: number | string;
+  wallets: FuelWalletTotal[];
+  items: FuelWalletItem[];
+}
+
+export interface NominaDetail {
+  /** "O" ordinaria | "E" extraordinaria. */
+  payRoleType: string;
+  paymentDate: string;
+  paymentStartDate: string;
+  paymentEndDate: string;
+  paidDays: number | string;
+  totalPerceptions: number | string;
+  totalDeductions: number | string;
+  totalAnotherPays: number | string;
+  totalTaxesWithheld: number | string;
+  perceptions: { code: string; concept: string; taxed: number | string; exempt: number | string }[];
+  deductions: { type: string; key: string; concept: string; amount: number | string }[];
+}
+
+/** `GET declarations/{id}/invoices/{invoiceId}/complements/{typeCode}`: solo viene el bloque del tipo pedido. */
+export interface InvoiceComplementDetail {
+  code: string;
+  name: string;
+  fuelWallet: FuelWalletDetail | null;
+  nomina: NominaDetail | null;
 }
 
 /** `GET declarations/{id}/invoices/{invoiceId}/xml-url`: SAS de solo lectura al XML del CFDI. */

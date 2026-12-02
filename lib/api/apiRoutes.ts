@@ -477,6 +477,10 @@ export const API_ROUTES = {
     // abrirlo desde la pestaña Comprobantes. Se pide en cada clic: no cachear la URL.
     INVOICE_XML_URL: (params: { declarationId: number; invoiceId: number; consulta?: boolean }) =>
       `/${params.declarationId}${params.consulta ? "/consulta" : ""}/invoices/${params.invoiceId}/xml-url`,
+    // GET declarations_reports. Detalle deserializado de un complemento del CFDI (ecc11/ecc12, nómina);
+    // {typeCode} = `code` de Complements[] en la lista de comprobantes.
+    INVOICE_COMPLEMENT: (params: { declarationId: number; invoiceId: number; typeCode: string; consulta?: boolean }) =>
+      `/${params.declarationId}${params.consulta ? "/consulta" : ""}/invoices/${params.invoiceId}/complements/${encodeURIComponent(params.typeCode)}`,
     // SOLO las constancias de retención del periodo, paginadas sobre su propio
     // universo. Misma forma de respuesta que INVOICES (PagedResult) con
     // esRetencion/totalRetenido/retenciones ya poblados.
