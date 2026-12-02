@@ -855,7 +855,7 @@ export const ComprobantesTab = memo(function ComprobantesTab({
   // '' = sin filtro (el EP los trae todos cuando el query param se omite).
   const [origen, setOrigen] = useState<'' | 'true' | 'false'>('')
   const [tipo, setTipo] = useState('')
-  const [clasificada, setClasificada] = useState<'' | 'true' | 'false'>('')
+  const [clasificada, setClasificada] = useState<'' | 'true' | 'false' | 'deduccion'>('')
   const [columnsModalOpen, setColumnsModalOpen] = useState(false)
 
   // Orden server-side (E2): persistido en la URL, no se ordena en cliente.
@@ -900,7 +900,8 @@ export const ComprobantesTab = memo(function ComprobantesTab({
     () => ({
       isIssued: origen === '' ? null : origen === 'true',
       invoiceTypeId: tipo === '' ? null : Number(tipo),
-      clasificada: clasificada === '' ? null : clasificada === 'true',
+      clasificada: clasificada === '' || clasificada === 'deduccion' ? null : clasificada === 'true',
+      deduccionPersonal: clasificada === 'deduccion',
       sortBy,
       sortDir,
     }),
@@ -912,7 +913,7 @@ export const ComprobantesTab = memo(function ComprobantesTab({
   const retFilters = useMemo<WithholdingFilterKey>(
     () => ({
       isIssued: origen === '' ? null : origen === 'true',
-      clasificada: clasificada === '' ? null : clasificada === 'true',
+      clasificada: clasificada === '' || clasificada === 'deduccion' ? null : clasificada === 'true',
       sortBy,
       sortDir,
     }),
@@ -966,7 +967,8 @@ export const ComprobantesTab = memo(function ComprobantesTab({
         declarationId,
         isIssued: origen === '' ? undefined : origen === 'true',
         invoiceTypeId: tipo === '' ? undefined : Number(tipo),
-        clasificada: clasificada === '' ? undefined : clasificada === 'true',
+        clasificada: clasificada === '' || clasificada === 'deduccion' ? undefined : clasificada === 'true',
+        deduccionPersonal: clasificada === 'deduccion' || undefined,
         skip,
         take: TAKE,
         sortBy,
@@ -1170,6 +1172,7 @@ export const ComprobantesTab = memo(function ComprobantesTab({
               ['', 'Todos'],
               ['true', 'Clasificados'],
               ['false', 'Sin clasificar'],
+              ['deduccion', 'Deducciones personales'],
             ]}
           />
           {(origen || tipo || clasificada) && (

@@ -5,8 +5,14 @@ export type SubTabRecalculo = 0 | 1
 export type FiltrosRecalculo = {
   origen: '' | 'true' | 'false'
   tipo: string
-  clasificada: '' | 'true' | 'false'
+  clasificada: '' | 'true' | 'false' | 'deduccion'
 }
+
+// Clasificaciones 15 a 23; el prefijo del nombre solo respalda si la fila no trae el id.
+const esDeduccionPersonal = (i: DeclarationPeriodInvoice) =>
+  i.classificationId != null
+    ? i.classificationId >= 15 && i.classificationId <= 23
+    : Boolean(i.classification?.startsWith('Deducción personal'))
 
 export const esRetencion = (i: DeclarationPeriodInvoice) => i.typeId === 'R'
 
@@ -29,6 +35,7 @@ export function filtrarPorSeleccion(
     const sinClasificar = i.isDeductible == null
     if (clasificada === 'true' && sinClasificar) return false
     if (clasificada === 'false' && !sinClasificar) return false
+    if (clasificada === 'deduccion' && !esDeduccionPersonal(i)) return false
     return true
   })
 }

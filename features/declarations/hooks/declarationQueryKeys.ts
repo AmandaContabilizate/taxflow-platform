@@ -20,6 +20,7 @@ export interface InvoiceFilterKey {
   isIssued: boolean | null
   invoiceTypeId: number | null
   clasificada: boolean | null
+  deduccionPersonal: boolean
   sortBy: 'invoiceDate' | 'total'
   sortDir: 'asc' | 'desc'
 }

@@ -441,6 +441,7 @@ export const API_ROUTES = {
       isIssued?: boolean
       invoiceTypeId?: number
       clasificada?: boolean
+      deduccionPersonal?: boolean
       skip?: number
       take?: number
       sortBy?: "invoiceDate" | "total"
@@ -459,6 +460,7 @@ export const API_ROUTES = {
       if (params.isIssued != null) qs.set("isIssued", String(params.isIssued))
       if (params.invoiceTypeId != null) qs.set("invoiceTypeId", String(params.invoiceTypeId))
       if (params.clasificada != null) qs.set("clasificada", String(params.clasificada))
+      if (params.deduccionPersonal) qs.set("deduccionPersonal", "true")
       qs.set("skip", String(params.skip ?? 0))
       qs.set("take", String(params.take ?? 100))
       if (params.sortBy) qs.set("sortBy", params.sortBy)
