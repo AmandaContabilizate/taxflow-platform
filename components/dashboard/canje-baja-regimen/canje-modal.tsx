@@ -12,6 +12,7 @@ import type {
 } from '@/features/regimeCancellations/types'
 import { declarationPeriodLabel, Notice, secondaryBtn, secondaryBtnStyle } from '../cancelaciones/parts'
 import { fmtDate } from '../declaraciones/parts'
+import { fmtSatDate } from './dates'
 import { Modal } from '../modal'
 import { Badge } from '../ui'
 import { RedeemForm } from './redeem-form'
@@ -182,7 +183,10 @@ function CreditRow({
         </div>
         <div className="text-[11.5px]" style={{ color: 'var(--ink-500)' }}>
           Paquete {money(credit.packageAmount)} · {credit.packageCredits} créditos
-          {credit.cancelledAt ? ` · cancelada el ${fmtDate(credit.cancelledAt)}` : ''}
+        </div>
+        <div className="text-[11.5px]" style={{ color: 'var(--ink-500)' }}>
+          {credit.regimeEndDate ? `Baja del régimen: ${fmtSatDate(credit.regimeEndDate)}` : 'Baja del régimen: sin fecha'}
+          {credit.cancelledAt ? ` · detectada y cancelada el ${fmtDate(credit.cancelledAt)}` : ''}
         </div>
         {credit.cancellationNote && (
           <div className="text-[11.5px]" style={{ color: 'var(--ink-500)' }}>{credit.cancellationNote}</div>

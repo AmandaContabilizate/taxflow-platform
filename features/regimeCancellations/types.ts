@@ -30,7 +30,10 @@ export interface RegimeCancellationTaxpayer {
   ownerFullName: string | null
   pendingCount: number
   redeemedCount: number
+  /** Cuándo el sistema detectó la baja (no es la fecha de la baja). */
   oldestPendingCancelledAt: string | null
+  /** Baja más antigua ante el SAT entre los regímenes con crédito pendiente (fecha sin hora, yyyy-MM-dd). */
+  oldestPendingRegimeEndDate: string | null
   pendingRegimeSatCodes: string[]
 }
 
@@ -74,10 +77,13 @@ export interface RegimeCancellationItem {
   saleItemId: number
   packageAmount: number
   packageCredits: number
+  /** Cuándo el sistema detectó la baja y canceló (no es la fecha de la baja). */
   cancelledAt: string | null
   cancellationNote: string | null
   isRedeemed: boolean
   redemption: RegimeCancellationRedemption | null
+  /** Fecha de la baja del régimen ante el SAT (fecha sin hora, yyyy-MM-dd). */
+  regimeEndDate: string | null
 }
 
 export interface RegimeCancellationsPage {

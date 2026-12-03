@@ -9,7 +9,7 @@ import type {
 } from '@/features/regimeCancellations/types'
 import { Pagination, SearchBar } from '../clientes/parts'
 import { MONO } from '../constants'
-import { fmtDate } from '../declaraciones/parts'
+import { fmtSatDate } from './dates'
 import { useHasPermission } from '../permissions'
 import { Card, ErrorState, HelpBox, NoAccessState, Tabs } from '../ui'
 import { numParam, useUrlState } from '../url-state'
@@ -120,7 +120,7 @@ export function CanjeBajaRegimenView() {
               <table className="w-full min-w-[900px] text-sm">
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                    {['', 'RFC', 'Correo', 'Cliente', 'Pendientes', 'Canjeadas', 'Cancelada desde', 'Regímenes'].map((h, i) => (
+                    {['', 'RFC', 'Correo', 'Cliente', 'Pendientes', 'Canjeadas', 'Baja del régimen', 'Regímenes'].map((h, i) => (
                       <th
                         key={`${h}-${i}`}
                         className="px-4 py-3 text-left font-extrabold whitespace-nowrap"
@@ -166,7 +166,7 @@ export function CanjeBajaRegimenView() {
                       </td>
                       <td className="px-4 py-3" style={{ color: 'var(--ink-700)' }}>{t.redeemedCount}</td>
                       <td className="px-4 py-3 whitespace-nowrap" style={{ color: 'var(--ink-700)' }}>
-                        {t.oldestPendingCancelledAt ? fmtDate(t.oldestPendingCancelledAt) : '—'}
+                        {t.oldestPendingRegimeEndDate ? fmtSatDate(t.oldestPendingRegimeEndDate) : '—'}
                       </td>
                       <td className="px-4 py-3" style={{ color: 'var(--ink-700)' }}>
                         {t.pendingRegimeSatCodes.length > 0 ? t.pendingRegimeSatCodes.join(', ') : '—'}
