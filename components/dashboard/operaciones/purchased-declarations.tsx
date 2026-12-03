@@ -138,6 +138,22 @@ function origenFromParams(_mode: Mode, params: URLSearchParams): OrigenFiltro {
 /** Filtro por contador, gerencia (E1): mismo claim y patrón que Mis clientes. */
 const ASSIGN_PERMISSION = 'AssignAccountant'
 
+/**
+ * Filtro "Descargas" (?descargas=facturas|todas) del nivel 1: contribuyentes con al menos una
+ * declaración mensual cuyas descargas SAT del periodo ya están completas. Solo existe en las
+ * vistas que consumen declaration-taxpayers (regularization-taxpayers no lo acepta).
+ */
+type DescargasFiltro = '' | 'facturas' | 'todas'
+const DOWNLOADS_AVAILABLE: Record<Mode, boolean> = { all: true, future: true, regularization: false }
+
+function descargasFromParams(mode: Mode, params: URLSearchParams): DescargasFiltro {
+  if (!DOWNLOADS_AVAILABLE[mode]) return ''
+  const raw = params.get('descargas')
+  return raw === 'facturas' || raw === 'todas' ? raw : ''
+}
+
+const DOWNLOADS_BY_FILTER = { facturas: 'invoices', todas: 'all' } as const
+
 /** `DeclarationStatus.InProcess` — Regularizaciones arranca con este estatus preseleccionado (D4). */
 const IN_PROCESS_STATUS_ID = 15
 
@@ -298,6 +314,7 @@ function TaxpayerGroups({
   const { statusId, selectValue: statusSelectValue } = statusFilterFromParams(mode, params)
   // Origen del cliente en la URL (?origen=godin) para que el nivel 2 lo herede.
   const origen = origenFromParams(mode, params)
+  const descargas = descargasFromParams(mode, params)
 
   const [page, setPage] = useState<PagedDeclarations<TaxpayerGroup>>(emptyPage(TAKE))
   const [skip, setSkip] = useState(0)
@@ -358,6 +375,10 @@ function TaxpayerGroups({
         statusId,
         accountantUserId: isManager ? contadorFiltro || undefined : undefined,
         origins: originsFor(origen),
+        // El back exige periodo acotado con este filtro (sin él tarda minutos); la UI lo garantiza.
+        downloads: descargas && periodMode !== 'todos' && (periodMode !== 'month' || periodYear != null)
+          ? DOWNLOADS_BY_FILTER[descargas]
+          : undefined,
       })
       if (cancelled) return
       if (res.success) setPage(res.value)
@@ -370,7 +391,7 @@ function TaxpayerGroups({
     return () => {
       cancelled = true
     }
-  }, [mode, kind, query, skip, onlyUpcoming, upcomingExact, periodYear, periodMonth, statusId, isManager, contadorFiltro, origen])
+  }, [mode, kind, query, skip, onlyUpcoming, upcomingExact, periodYear, periodMonth, statusId, isManager, contadorFiltro, origen, descargas])
 
   const changeContador = (value: string) => {
     setSkip(0)
@@ -384,7 +405,14 @@ function TaxpayerGroups({
 
   const changePeriodMode = (next: PeriodMode) => {
     setSkip(0)
-    setParams(next === 'month' ? { pmode: 'month' } : { pmode: next, pyear: null, pmonth: null }, { replace: true })
+    // "Todos los periodos" no es compatible con el filtro de descargas: se limpia.
+    const clearDescargas = next === 'todos' ? { descargas: null } : {}
+    setParams(
+      next === 'month'
+        ? { pmode: 'month', ...clearDescargas }
+        : { pmode: next, pyear: null, pmonth: null, ...clearDescargas },
+      { replace: true },
+    )
   }
 
   const changePeriodYear = (value: string) => {
@@ -400,6 +428,15 @@ function TaxpayerGroups({
   const changeStatus = (value: string) => {
     setSkip(0)
     setParams({ estatus: value }, { replace: true })
+  }
+
+  const changeDescargas = (value: DescargasFiltro) => {
+    setSkip(0)
+    // Con descargas se necesita un periodo concreto: si estaba en "Todos", pasa a "Próximo a trabajar".
+    setParams(
+      value && periodMode === 'todos' ? { descargas: value, pmode: 'exact' } : { descargas: value || null },
+      { replace: true },
+    )
   }
 
   const statusOptions = useMemo(() => {
@@ -522,6 +559,21 @@ function TaxpayerGroups({
                 </option>
               ))}
             </select>
+
+            {DOWNLOADS_AVAILABLE[mode] && (
+              <select
+                value={descargas}
+                onChange={(e) => changeDescargas(e.target.value as DescargasFiltro)}
+                aria-label="Filtrar por descargas del SAT"
+                title="Contribuyentes con al menos una declaración mensual cuyas descargas del periodo ya están completas (se aplica sobre el periodo elegido). Las retenciones requieren CIEC válida."
+                className="px-3 py-2.5 rounded-lg text-[12.5px] font-semibold outline-none cursor-pointer"
+                style={selectStyle}
+              >
+                <option value="">Todas las descargas</option>
+                <option value="facturas">Facturas listas</option>
+                <option value="todas">Facturas y retenciones listas</option>
+              </select>
+            )}
           </div>
         </div>
       </Card>

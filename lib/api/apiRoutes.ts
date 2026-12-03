@@ -53,6 +53,12 @@ export interface TaxpayerGroupsQuery extends TaxpayerListQuery {
   search?: string
   /** Solo gerencia (claim AssignAccountant); el back lo ignora en silencio si no aplica. */
   accountantUserId?: string
+  /**
+   * Descargas SAT listas del periodo (solo periodos mensuales): `invoices` = facturas emitidas y
+   * recibidas completas, `all` = además retenciones. Entra el contribuyente con AL MENOS UNA
+   * declaración que cumpla. Solo lo acepta declaration-taxpayers (no regularization-taxpayers).
+   */
+  downloads?: "invoices" | "all"
 }
 
 export interface TaxpayerPurchasesQuery extends TaxpayerListQuery {
@@ -83,6 +89,7 @@ function taxpayerGroupsQuery(p: TaxpayerGroupsQuery): string {
   const qs = taxpayerListQuery(p)
   if (p.search) qs.set("search", p.search)
   if (p.accountantUserId) qs.set("accountantUserId", p.accountantUserId)
+  if (p.downloads) qs.set("downloads", p.downloads)
   return `?${qs.toString()}`
 }
 
