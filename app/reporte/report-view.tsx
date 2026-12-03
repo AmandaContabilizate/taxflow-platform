@@ -35,6 +35,7 @@ import {
   type ReportDetailBlock,
   type ReportDetailRow,
 } from '@/features/declaration-report/types'
+import { LatePaymentCharges } from '@/components/dashboard/declaraciones/late-payment-charges'
 
 type View = 'main' | 'authorized' | 'question' | 'sent' | 'closed'
 
@@ -255,6 +256,10 @@ export function ReportView({
                 </p>
               </div>
             )}
+          </div>
+
+          <div className="mx-6 mt-4 empty:hidden">
+            <LatePaymentCharges latePayment={report.latePayment} />
           </div>
 
           {report.ivaNoAplica && (
