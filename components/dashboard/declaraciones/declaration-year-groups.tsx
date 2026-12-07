@@ -49,18 +49,20 @@ export function DeclarationYearGroups<T>({ groups, getKey, renderItem }: Props<T
               g.regimes.map((r) => (
                 <div key={r.key}>
                   <Divider />
-                  <div
-                    className="flex items-center gap-2 px-5 py-2 text-[12px]"
-                    style={{ color: 'var(--ink-500)' }}
-                  >
-                    {r.satCode && (
-                      <span className="font-bold" style={MONO}>
-                        {r.satCode}
-                      </span>
-                    )}
-                    <span className="font-semibold">{r.name}</span>
-                    <span>· {r.items.length}</span>
-                  </div>
+                  {!(g.regimes.length === 1 && !g.regimes[0].key) && (
+                    <div
+                      className="flex items-center gap-2 px-5 py-2 text-[12px]"
+                      style={{ color: 'var(--ink-500)' }}
+                    >
+                      {r.satCode && (
+                        <span className="font-bold" style={MONO}>
+                          {r.satCode}
+                        </span>
+                      )}
+                      <span className="font-semibold">{r.name}</span>
+                      <span>· {r.items.length}</span>
+                    </div>
+                  )}
                   {r.items.map((item, i) => (
                     <div key={getKey(item)}>
                       <Divider />

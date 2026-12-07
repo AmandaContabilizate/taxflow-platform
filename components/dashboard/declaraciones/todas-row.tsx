@@ -31,100 +31,100 @@ export function TodasRow({ d, rfc, legalName, onComments, onViewDetail }: Props)
       : monthYear(d.fiscalYear, d.month)
 
   return (
-            <div className="flex items-center gap-3 px-5 py-4">
-              <div
-                className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
-                style={{
-                  background: presented ? 'var(--brand-100)' : 'var(--ink-50)',
-                  color: presented ? 'var(--brand-700)' : 'var(--ink-500)',
-                }}
-              >
-                {presented ? <CheckCircle2 size={18} /> : <FileText size={18} />}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <div className="font-bold text-[14.5px]" style={{ color: 'var(--ink-900)' }}>
-                    {title}
-                  </div>
-                  <Badge kind={status.kind}>{status.label}</Badge>
-                  {(d.complementNumber ?? 0) > 0 && <Badge>Complementaria</Badge>}
-                  {isFuturePlan && <Badge kind="sky">Plan a futuro</Badge>}
-                  {regularization && (
-                    <Badge kind={regularization.kind}>{regularization.label}</Badge>
-                  )}
-                </div>
-              </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
-                <button
-                  onClick={() => onComments(d.declarationId)}
-                  title="Comentarios"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-bold transition hover:opacity-90"
-                  style={{ background: 'var(--card)', border: '1px solid var(--border-strong)', color: 'var(--foreground)' }}
-                >
-                  <MessageSquare size={14} /> Comentarios
-                </button>
-                {d.acknowledgmentPdfUrl && (
-                  <a
-                    href={resolvePdfUrl(d.acknowledgmentPdfUrl) ?? d.acknowledgmentPdfUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    title="Descargar Acuse del SAT"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-bold transition hover:opacity-90"
-                    style={{ background: 'var(--card)', border: '1px solid var(--border-strong)', color: 'var(--foreground)' }}
-                  >
-                    <Download size={14} /> Acuse
-                  </a>
-                )}
-                {d.paymentLinePdfUrl && (
-                  <a
-                    href={resolvePdfUrl(d.paymentLinePdfUrl) ?? d.paymentLinePdfUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    title="Descargar Línea de Captura"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-bold transition hover:opacity-90"
-                    style={{ background: 'var(--card)', border: '1px solid var(--border-strong)', color: 'var(--foreground)' }}
-                  >
-                    <Download size={14} /> Línea de captura
-                  </a>
-                )}
-                {d.paymentAcknowledgmentPdfUrl && (
-                  <a
-                    href={resolvePdfUrl(d.paymentAcknowledgmentPdfUrl) ?? d.paymentAcknowledgmentPdfUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    title="Descargar Comprobante de Pago"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-bold transition hover:opacity-90"
-                    style={{ background: 'var(--card)', border: '1px solid var(--border-strong)', color: 'var(--foreground)' }}
-                  >
-                    <Download size={14} /> Pago
-                  </a>
-                )}
-                <SatReadingButton declarationId={d.declarationId} title={filingTitle(title, d.complementNumber)} />
-                <button
-                  onClick={() =>
-                    onViewDetail({
-                      declarationId: d.declarationId,
-                      rfc: rfc,
-                      legalName: legalName,
-                      periodo: title,
-                      fiscalYear: d.fiscalYear,
-                      statusCode: d.statusCode,
-                      statusLabel: d.statusLabel,
-                      regimeName: d.regimeName,
-                      periodicity: d.periodicity,
-                      acknowledgmentPdfUrl: d.acknowledgmentPdfUrl,
-                      paymentLinePdfUrl: d.paymentLinePdfUrl,
-                      paymentAcknowledgmentPdfUrl: d.paymentAcknowledgmentPdfUrl,
-                      submittedAt: d.submittedAt,
-                      complementNumber: d.complementNumber,
-                    })
-                  }
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-bold transition hover:opacity-90"
-                  style={{ background: 'linear-gradient(135deg,#00D3A1 0%,#00AD87 100%)', color: '#fff' }}
-                >
-                  Ver detalle
-                </button>
-              </div>
-            </div>
+    <div className="flex items-center gap-3 px-5 py-4">
+      <div
+        className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
+        style={{
+          background: presented ? 'var(--brand-100)' : 'var(--ink-50)',
+          color: presented ? 'var(--brand-700)' : 'var(--ink-500)',
+        }}
+      >
+        {presented ? <CheckCircle2 size={18} /> : <FileText size={18} />}
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="font-bold text-[14.5px]" style={{ color: 'var(--ink-900)' }}>
+            {title}
+          </div>
+          <Badge kind={status.kind}>{status.label}</Badge>
+          {(d.complementNumber ?? 0) > 0 && <Badge>Complementaria</Badge>}
+          {isFuturePlan && <Badge kind="sky">Plan a futuro</Badge>}
+          {regularization && (
+            <Badge kind={regularization.kind}>{regularization.label}</Badge>
+          )}
+        </div>
+      </div>
+      <div className="flex items-center gap-2 flex-shrink-0">
+        <button
+          onClick={() => onComments(d.declarationId)}
+          title="Comentarios"
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-bold transition hover:opacity-90"
+          style={{ background: 'var(--card)', border: '1px solid var(--border-strong)', color: 'var(--foreground)' }}
+        >
+          <MessageSquare size={14} /> Comentarios
+        </button>
+        {d.acknowledgmentPdfUrl && (
+          <a
+            href={resolvePdfUrl(d.acknowledgmentPdfUrl) ?? d.acknowledgmentPdfUrl}
+            target="_blank"
+            rel="noreferrer"
+            title="Descargar Acuse del SAT"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-bold transition hover:opacity-90"
+            style={{ background: 'var(--card)', border: '1px solid var(--border-strong)', color: 'var(--foreground)' }}
+          >
+            <Download size={14} /> Acuse
+          </a>
+        )}
+        {d.paymentLinePdfUrl && (
+          <a
+            href={resolvePdfUrl(d.paymentLinePdfUrl) ?? d.paymentLinePdfUrl}
+            target="_blank"
+            rel="noreferrer"
+            title="Descargar Línea de Captura"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-bold transition hover:opacity-90"
+            style={{ background: 'var(--card)', border: '1px solid var(--border-strong)', color: 'var(--foreground)' }}
+          >
+            <Download size={14} /> Línea de captura
+          </a>
+        )}
+        {d.paymentAcknowledgmentPdfUrl && (
+          <a
+            href={resolvePdfUrl(d.paymentAcknowledgmentPdfUrl) ?? d.paymentAcknowledgmentPdfUrl}
+            target="_blank"
+            rel="noreferrer"
+            title="Descargar Comprobante de Pago"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-bold transition hover:opacity-90"
+            style={{ background: 'var(--card)', border: '1px solid var(--border-strong)', color: 'var(--foreground)' }}
+          >
+            <Download size={14} /> Pago
+          </a>
+        )}
+        <SatReadingButton declarationId={d.declarationId} title={filingTitle(title, d.complementNumber)} />
+        <button
+          onClick={() =>
+            onViewDetail({
+              declarationId: d.declarationId,
+              rfc,
+              legalName,
+              periodo: title,
+              fiscalYear: d.fiscalYear,
+              statusCode: d.statusCode,
+              statusLabel: d.statusLabel,
+              regimeName: d.regimeName,
+              periodicity: d.periodicity,
+              acknowledgmentPdfUrl: d.acknowledgmentPdfUrl,
+              paymentLinePdfUrl: d.paymentLinePdfUrl,
+              paymentAcknowledgmentPdfUrl: d.paymentAcknowledgmentPdfUrl,
+              submittedAt: d.submittedAt,
+              complementNumber: d.complementNumber,
+            })
+          }
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-bold transition hover:opacity-90"
+          style={{ background: 'linear-gradient(135deg,#00D3A1 0%,#00AD87 100%)', color: '#fff' }}
+        >
+          Ver detalle
+        </button>
+      </div>
+    </div>
   )
 }
