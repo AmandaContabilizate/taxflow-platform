@@ -12,6 +12,7 @@ import {
   TabEmpty,
   TabError,
   TabLoading,
+  filingLabel,
   monthYear,
   useDeclarationFilters,
   useRfcResource,
@@ -130,7 +131,7 @@ export function RegularizacionesTab() {
                         {monthYear(m.fiscalYear, m.month)}
                       </div>
                       <Badge kind={badge.kind}>{badge.label}</Badge>
-                      {(m.complementNumber ?? 0) > 0 && <Badge>Complementaria</Badge>}
+                      {(m.complementNumber ?? 0) > 0 && <Badge>{filingLabel(m.complementNumber)}</Badge>}
                     </div>
                   </div>
                 </div>

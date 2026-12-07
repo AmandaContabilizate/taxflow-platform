@@ -9,9 +9,12 @@ import { getTaxRegimes, type TaxRegime } from '@/features/taxpayers/actions/getT
 import { declarationStatusBadge } from '../declaraciones/parts'
 import { OriginFilter, type OrigenFiltro, originsFor, Pagination } from '../clientes/parts'
 import { MONO } from '../constants'
+import { PresentacionCell } from '../operaciones/presentacion-cell'
 import { DeclarationDetail } from '../operaciones/declaration-detail'
 import { FORCE_POST_CLAIM, ForcePostButton, PostingReadinessIcon } from '../operaciones/posting-readiness'
-import { MESES, TIPO_LABEL, periodLabel, selectStyle } from '../operaciones/purchased-declarations'
+import { MESES, TIPO_LABEL, periodLabel } from '../operaciones/purchased-declarations'
+import { selectStyle } from '../operaciones/select-style'
+import { PresentacionFilter } from '../operaciones/tipo-presentacion-filters'
 import { useHasPermission } from '../permissions'
 import { buildUrl, numParam, useUrlState } from '../url-state'
 import { Badge, Card, ErrorState, HelpBox, NoAccessState } from '../ui'
@@ -301,17 +304,10 @@ export function DeclaracionesPorPresentarScreen({ currentUser }: { currentUser: 
                 ))}
               </select>
     
-              <select
-                value={presentacion ?? ''}
-                onChange={(e) => setParams({ presentacion: e.target.value || null, skip: null }, { replace: true })}
-                className="px-3 py-2 rounded-lg text-[12.5px] font-semibold"
-                style={selectStyle}
-                aria-label="Presentación"
-              >
-                <option value="">Normales y complementarias</option>
-                <option value="normal">Solo normales</option>
-                <option value="complementaria">Solo complementarias</option>
-              </select>
+              <PresentacionFilter
+                value={presentacion ?? undefined}
+                onChange={(v) => setParams({ presentacion: v, skip: null }, { replace: true })}
+              />
 
               <OriginFilter
                 value={origen}
@@ -483,11 +479,7 @@ export function DeclaracionesPorPresentarScreen({ currentUser }: { currentUser: 
                           {d.declarationKind != null ? TIPO_LABEL[d.declarationKind] ?? '—' : '—'}
                         </td>
                         <td className="px-5 py-4 whitespace-nowrap" style={{ color: 'var(--ink-700)' }}>
-                          {(d.complementNumber ?? 0) > 0 ? (
-                            <Badge kind="sky">Complementaria {d.complementNumber}</Badge>
-                          ) : (
-                            'Normal'
-                          )}
+                          <PresentacionCell complementNumber={d.complementNumber} />
                         </td>
                         <td className="px-5 py-4 whitespace-nowrap">
                           <Badge kind={badge.kind}>{badge.label}</Badge>

@@ -3,7 +3,8 @@ import type { AllDeclarationItem, ClientDeclarationSubject } from '@/features/de
 import { Badge } from '../ui'
 import { SatReadingButton } from './declaration-sat-reading'
 import {
-  KIND_FUTURE_PLAN,
+  declarationTypeLine,
+  filingLabel,
   PRESENTED_CODES,
   declarationStatusBadge,
   filingTitle,
@@ -23,7 +24,6 @@ interface Props {
 export function TodasRow({ d, rfc, legalName, onComments, onViewDetail }: Props) {
   const status = declarationStatusBadge(d.statusCode, d.statusLabel)
   const presented = PRESENTED_CODES.has(d.statusCode)
-  const isFuturePlan = d.declarationKind === KIND_FUTURE_PLAN
   const regularization = regularizationBadge(d.declarationKind, d.statusCode)
   const title =
     d.periodicity === 'Anual' || !d.month
@@ -47,11 +47,13 @@ export function TodasRow({ d, rfc, legalName, onComments, onViewDetail }: Props)
             {title}
           </div>
           <Badge kind={status.kind}>{status.label}</Badge>
-          {(d.complementNumber ?? 0) > 0 && <Badge>Complementaria</Badge>}
-          {isFuturePlan && <Badge kind="sky">Plan a futuro</Badge>}
+          {(d.complementNumber ?? 0) > 0 && <Badge>{filingLabel(d.complementNumber)}</Badge>}
           {regularization && (
             <Badge kind={regularization.kind}>{regularization.label}</Badge>
           )}
+        </div>
+        <div className="text-[12.5px] mt-0.5" style={{ color: 'var(--ink-500)' }}>
+          {declarationTypeLine(d)}
         </div>
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">

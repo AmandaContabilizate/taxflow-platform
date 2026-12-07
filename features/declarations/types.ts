@@ -186,6 +186,8 @@ export interface AllDeclarationItem {
   submittedAt: string | null
   /** 0 = Normal; >0 = complementaria comprada (sustituye a la Normal del periodo). */
   complementNumber?: number
+  /** Complementarias del mismo periodo y régimen (el back nuevo lo manda; viejo: ausente). */
+  complementCount?: number
 }
 
 export interface AllDeclarations {
