@@ -79,7 +79,11 @@ export function FuturoTab() {
         <Divider />
         {filtered.length === 0 ? (
           <div className="text-center py-8">
-            <div style={{ color: 'var(--ink-500)' }}>Sin próximas declaraciones programadas</div>
+            <div style={{ color: 'var(--ink-500)' }}>
+              {upcoming.length === 0
+                ? 'Sin próximas declaraciones programadas.'
+                : 'No hay declaraciones con esos filtros.'}
+            </div>
           </div>
         ) : (
           <DeclarationYearGroups

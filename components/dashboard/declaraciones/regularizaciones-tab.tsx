@@ -105,7 +105,7 @@ export function RegularizacionesTab() {
         <Divider />
         {filtered.length === 0 ? (
           <div className="text-center py-8">
-            <div style={{ color: 'var(--ink-500)' }}>No hay meses con esos filtros.</div>
+            <div style={{ color: 'var(--ink-500)' }}>No hay regularizaciones con esos filtros.</div>
           </div>
         ) : (
           <DeclarationYearGroups

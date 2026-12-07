@@ -17,6 +17,7 @@ const STATUS_BADGE: Record<string, { kind: BadgeKind; label: string }> = {
   Enviando: { kind: 'amber', label: 'Enviando' },
   PresentadaPrevio: { kind: 'brand', label: 'Presentada previamente' },
   PresentadaExterno: { kind: 'brand', label: 'Presentada (SAT)' },
+  DelegatedLegacy: { kind: 'amber', label: 'En proceso (Legacy)' },
   EnRevisionCliente: { kind: 'amber', label: 'En tu revisión' },
   RebotadaCliente: { kind: 'coral', label: 'Rechazada' },
   PorPresentar: { kind: 'coral', label: 'Por presentar' },

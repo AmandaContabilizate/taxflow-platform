@@ -20,8 +20,8 @@ export function groupByYearAndRegime<
   for (const item of items) {
     const regimes = byYear.get(item.fiscalYear) ?? new Map<string, RegimeGroup<T>>()
     byYear.set(item.fiscalYear, regimes)
-    const name = item.regimeName ?? NO_REGIME_NAME
-    const key = item.regimeName ?? ''
+    const name = item.regimeName || NO_REGIME_NAME
+    const key = item.regimeName || ''
     const group = regimes.get(key) ?? { key, name, satCode: item.regimeSatCode ?? null, items: [] }
     group.items.push(item)
     regimes.set(key, group)
