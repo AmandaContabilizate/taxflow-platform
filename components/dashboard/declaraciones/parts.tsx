@@ -17,6 +17,7 @@ const STATUS_BADGE: Record<string, { kind: BadgeKind; label: string }> = {
   Enviando: { kind: 'amber', label: 'Enviando' },
   PresentadaPrevio: { kind: 'brand', label: 'Presentada previamente' },
   PresentadaExterno: { kind: 'brand', label: 'Presentada (SAT)' },
+  DelegatedLegacy: { kind: 'amber', label: 'En proceso (Legacy)' },
   EnRevisionCliente: { kind: 'amber', label: 'En tu revisión' },
   RebotadaCliente: { kind: 'coral', label: 'Rechazada' },
   PorPresentar: { kind: 'coral', label: 'Por presentar' },
@@ -189,6 +190,26 @@ export function withoutUnknownStatus<T extends { statusId: number }>(items: T[])
 
 const ALL = 'todos'
 
+export interface DeclarationFacet<T> {
+  key: string
+  label: string
+  valueOf: (item: T) => string | null
+}
+
+export const statusFacet: DeclarationFacet<{ statusCode: string; statusLabel: string }> = {
+  key: 'status',
+  label: 'Estatus',
+  valueOf: (d) => declarationStatusBadge(d.statusCode, d.statusLabel).label,
+}
+
+interface FacetFilterState {
+  key: string
+  label: string
+  value: string
+  setValue: (v: string) => void
+  values: string[]
+}
+
 export interface DeclarationFilterState {
   year: string
   setYear: (v: string) => void
@@ -196,18 +217,21 @@ export interface DeclarationFilterState {
   setRegime: (v: string) => void
   years: number[]
   regimes: string[]
+  facets: FacetFilterState[]
 }
 
 /**
- * Filtros de año y régimen de las pestañas de declaraciones. El régimen solo se
- * ofrece si los datos lo traen: `FuturePlanItem`/`RegularizationMonth` no tienen
- * `regimeName` y ahí el selector se omite en vez de quedar vacío.
+ * Filtros de año, régimen y facetas de las pestañas de declaraciones. El régimen solo se
+ * ofrece si los datos lo traen: con un back sin `regimeName` el selector se omite en vez
+ * de quedar vacío. Cada faceta agrega un selector con los valores distintos de los datos.
  */
 export function useDeclarationFilters<T extends { fiscalYear: number; regimeName?: string | null }>(
   items: T[],
+  facets: DeclarationFacet<T>[] = [],
 ): { filtered: T[]; filters: DeclarationFilterState } {
   const [year, setYear] = useState(ALL)
   const [regime, setRegime] = useState(ALL)
+  const [facetValues, setFacetValues] = useState<Record<string, string>>({})
 
   const years = useMemo(
     () => Array.from(new Set(items.map((i) => i.fiscalYear))).sort((a, b) => b - a),
@@ -222,63 +246,89 @@ export function useDeclarationFilters<T extends { fiscalYear: number; regimeName
     [items],
   )
 
-  const filtered = useMemo(
-    () =>
-      items.filter(
-        (i) =>
-          (year === ALL || String(i.fiscalYear) === year) &&
-          (regime === ALL || i.regimeName === regime),
-      ),
-    [items, year, regime],
+  const facetStates = facets.map((f) => ({
+    key: f.key,
+    label: f.label,
+    value: facetValues[f.key] ?? ALL,
+    setValue: (v: string) => setFacetValues((prev) => ({ ...prev, [f.key]: v })),
+    values: Array.from(
+      new Set(items.map((i) => f.valueOf(i)).filter((v): v is string => Boolean(v))),
+    ).sort((a, b) => a.localeCompare(b)),
+  }))
+
+  const filtered = items.filter(
+    (i) =>
+      (year === ALL || String(i.fiscalYear) === year) &&
+      (regime === ALL || i.regimeName === regime) &&
+      facets.every((f) => (facetValues[f.key] ?? ALL) === ALL || f.valueOf(i) === facetValues[f.key]),
   )
 
-  return { filtered, filters: { year, setYear, regime, setRegime, years, regimes } }
+  return { filtered, filters: { year, setYear, regime, setRegime, years, regimes, facets: facetStates } }
 }
 
-export function DeclarationFilters({ year, setYear, regime, setRegime, years, regimes }: DeclarationFilterState) {
+const SELECT_CLASS = 'w-full px-4 py-2.5 rounded-lg border text-[13px]'
+const SELECT_STYLE = { borderColor: 'var(--border)', background: 'var(--input)', color: 'var(--foreground)' }
+
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  options: { value: string; label: string }[]
+}) {
+  return (
+    <div className="space-y-2">
+      <label className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-500)' }}>
+        {label}
+      </label>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={SELECT_CLASS} style={SELECT_STYLE}>
+        <option value={ALL}>Todos</option>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
+const GRID_COLS: Record<number, string> = { 1: '', 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3' }
+
+export function DeclarationFilters({ year, setYear, regime, setRegime, years, regimes, facets }: DeclarationFilterState) {
   const hasRegimes = regimes.length > 0
+  const visibleFacets = facets.filter((f) => f.values.length > 0)
+  const columns = Math.min(3, 1 + (hasRegimes ? 1 : 0) + visibleFacets.length)
   return (
     <Card>
-      <div className={`p-5 grid grid-cols-1 gap-4 ${hasRegimes ? 'sm:grid-cols-2' : ''}`}>
-        <div className="space-y-2">
-          <label className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-500)' }}>
-            Año fiscal
-          </label>
-          <select
-            value={year}
-            onChange={(e) => setYear(e.target.value)}
-            className="w-full px-4 py-2.5 rounded-lg border text-[13px]"
-            style={{ borderColor: 'var(--border)', background: 'var(--input)', color: 'var(--foreground)' }}
-          >
-            <option value={ALL}>Todos</option>
-            {years.map((y) => (
-              <option key={y} value={String(y)}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </div>
-
+      <div className={`p-5 grid grid-cols-1 gap-4 ${GRID_COLS[columns]}`}>
+        <FilterSelect
+          label="Año fiscal"
+          value={year}
+          onChange={setYear}
+          options={years.map((y) => ({ value: String(y), label: String(y) }))}
+        />
         {hasRegimes && (
-          <div className="space-y-2">
-            <label className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-500)' }}>
-              Régimen
-            </label>
-            <select
-              value={regime}
-              onChange={(e) => setRegime(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-lg border text-[13px]"
-              style={{ borderColor: 'var(--border)', background: 'var(--input)', color: 'var(--foreground)' }}
-            >
-              <option value={ALL}>Todos</option>
-              {regimes.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </div>
+          <FilterSelect
+            label="Régimen"
+            value={regime}
+            onChange={setRegime}
+            options={regimes.map((r) => ({ value: r, label: r }))}
+          />
         )}
+        {visibleFacets.map((f) => (
+          <FilterSelect
+            key={f.key}
+            label={f.label}
+            value={f.value}
+            onChange={f.setValue}
+            options={f.values.map((v) => ({ value: v, label: v }))}
+          />
+        ))}
       </div>
     </Card>
   )

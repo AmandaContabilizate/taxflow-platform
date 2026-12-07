@@ -5,6 +5,8 @@ import { getRegularizations } from '@/features/declarations/actions/getRegulariz
 import type { RegularizationBadge } from '@/features/declarations/types'
 import { DISPLAY } from '../constants'
 import { Badge, Card, Divider, Pill } from '../ui'
+import { DeclarationYearGroups } from './declaration-year-groups'
+import { groupByYearAndRegime } from './group-declarations'
 import {
   DeclarationFilters,
   TabEmpty,
@@ -26,6 +28,7 @@ export function RegularizacionesTab() {
   const state = useRfcResource(getRegularizations)
   const months = state.status === 'ready' ? withoutUnknownStatus(state.data.months) : []
   const { filtered, filters } = useDeclarationFilters(months)
+  const groups = groupByYearAndRegime(filtered)
 
   if (state.status === 'loading') return <TabLoading label="Cargando regularizaciones…" />
   if (state.status === 'error') return <TabError message={state.message} />
@@ -101,41 +104,39 @@ export function RegularizacionesTab() {
         <Divider />
         {filtered.length === 0 ? (
           <div className="text-center py-8">
-            <div style={{ color: 'var(--ink-500)' }}>No hay meses con esos filtros.</div>
+            <div style={{ color: 'var(--ink-500)' }}>No hay regularizaciones con esos filtros.</div>
           </div>
         ) : (
-          <div>
-            {filtered.map((m, i) => {
+          <DeclarationYearGroups
+            groups={groups}
+            getKey={(m) => m.declarationId}
+            renderItem={(m) => {
               const badge = BADGE[m.badge]
               const toContract = m.badge === 'NoPresentada'
               return (
-                <div key={m.declarationId}>
-                  <div className="flex items-center gap-3 px-5 py-4">
-                    <div
-                      className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
-                      style={{
-                        background: toContract ? 'var(--coral-soft)' : 'var(--amber-soft)',
-                        color: toContract ? 'var(--violet-ink)' : 'var(--violet-ink)',
-                      }}
-                    >
-                      {toContract ? <ShoppingCart size={18} /> : <FileText size={18} />}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <div className="font-bold text-[14.5px]" style={{ color: 'var(--ink-900)' }}>
-                          {monthYear(m.fiscalYear, m.month)}
-                        </div>
-                        <Badge kind={badge.kind}>{badge.label}</Badge>
-                        {(m.complementNumber ?? 0) > 0 && <Badge>Complementaria</Badge>}
+                <div className="flex items-center gap-3 px-5 py-4">
+                  <div
+                    className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
+                    style={{
+                      background: toContract ? 'var(--coral-soft)' : 'var(--amber-soft)',
+                      color: toContract ? 'var(--violet-ink)' : 'var(--violet-ink)',
+                    }}
+                  >
+                    {toContract ? <ShoppingCart size={18} /> : <FileText size={18} />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="font-bold text-[14.5px]" style={{ color: 'var(--ink-900)' }}>
+                        {monthYear(m.fiscalYear, m.month)}
                       </div>
-
+                      <Badge kind={badge.kind}>{badge.label}</Badge>
+                      {(m.complementNumber ?? 0) > 0 && <Badge>Complementaria</Badge>}
                     </div>
                   </div>
-                  {i < filtered.length - 1 && <Divider />}
                 </div>
               )
-            })}
-          </div>
+            }}
+          />
         )}
       </Card>
     </>
