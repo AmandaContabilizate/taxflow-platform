@@ -22,6 +22,7 @@ import { DISPLAY, MONO } from '../constants'
 import { Badge, type BadgeKind, Btn, Card, CiecUpdateModal, CiecValidationBadge, ErrorState, HelpBox } from '../ui'
 import { buildUrl, numParam, useUrlState } from '../url-state'
 import { PresentacionCell } from './presentacion-cell'
+import { selectStyle } from './select-style'
 import {
   kindFromTipo,
   PresentacionFilter,
@@ -283,12 +284,6 @@ function statusFilterFromParams(mode: Mode, params: URLSearchParams): StatusFilt
 /** Etiqueta del régimen para los selects: "625 · Plataformas Tecnológicas". */
 export const regimeLabel = (r: TaxpayerRegime) =>
   [r.satCode, r.name].filter(Boolean).join(' · ') || `Régimen ${r.id}`
-
-export const selectStyle = {
-  background: 'var(--input)',
-  border: '1px solid var(--border)',
-  color: 'var(--ink-700)',
-}
 
 /* -------------------------------------------------------------------------- */
 /*  Nivel 1 — contribuyentes con compras                                       */
@@ -1233,7 +1228,7 @@ export function PurchasedDeclarations({
   }
 
   const backToGroups = () =>
-    setParams({ rfc: null, decl: null, period: null, year: null, regimen: null })
+    setParams({ rfc: null, decl: null, period: null, year: null, regimen: null, presentacion: null })
 
   if (declarationId) {
     const current = subject?.declarationId === declarationId ? subject : stubSubject(declarationId, rfcParam)

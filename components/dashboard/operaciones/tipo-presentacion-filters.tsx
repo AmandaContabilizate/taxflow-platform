@@ -1,4 +1,4 @@
-import { selectStyle } from './purchased-declarations'
+import { selectStyle } from './select-style'
 
 export type Presentacion = 'normal' | 'complementaria'
 export type TipoFiltro = 'regularizacion' | 'futuro'

@@ -17,10 +17,10 @@ import {
   declarationTypeLine,
   filingLabel,
   filingTitle,
-  monthYear,
-  regularizationBadge,
   kindFacet,
+  monthYear,
   presentationFacet,
+  regularizationBadge,
   resolvePdfUrl,
   statusFacet,
   useDeclarationFilters,
@@ -175,7 +175,7 @@ export function TabVistaCliente({ taxpayerId, legalName }: Props) {
                     {filtered.map((d) => {
                       const status = declarationStatusBadge(d.statusCode, d.statusLabel)
                       const presented = PRESENTED_CODES.has(d.statusCode)
-                                      const regularization = regularizationBadge(d.declarationKind, d.statusCode)
+                      const regularization = regularizationBadge(d.declarationKind, d.statusCode)
                       const title =
                         d.periodicity === 'Anual' || !d.month
                           ? `Ejercicio ${d.fiscalYear}`
