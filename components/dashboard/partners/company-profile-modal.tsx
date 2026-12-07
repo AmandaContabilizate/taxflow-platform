@@ -1,15 +1,16 @@
 'use client'
 
-import { AlertCircle, Building2, Check, Loader2, Plus, Save, Trash2, UserPlus, Users } from 'lucide-react'
+import { AlertCircle, Building2, Check, Loader2, Save, UserPlus, Users } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getDiscountCodeLookups } from '@/features/discountCodes/actions/getDiscountCodes.action'
 import { createCompanyAdmin } from '@/features/partners/actions/createCompanyAdmin.action'
 import { getCompanyProfile } from '@/features/partners/actions/getCompanyProfile.action'
-import { saveCompanyPrices, saveCompanyProfile } from '@/features/partners/actions/saveCompanyProfile.action'
-import type { CompanyBillingMode, CompanyPriceInput, CompanyProfile, Partner } from '@/features/partners/types'
+import { saveCompanyAnnualPlan, saveCompanyPrices, saveCompanyProfile } from '@/features/partners/actions/saveCompanyProfile.action'
+import { COMPANY_PRODUCT_LABEL, type CompanyBillingMode, type CompanyPriceInput, type CompanyProduct, type CompanyProfile, type Partner } from '@/features/partners/types'
 import { getRolesList } from '@/features/roles/actions/getRolesList.action'
 import { MONO } from '../constants'
 import { Modal } from '../modal'
+import { PreciosPactadosTab } from './precios-pactados-tab'
 import { Badge, Tabs } from '../ui'
 
 interface Props {
@@ -18,7 +19,7 @@ interface Props {
   onClose: () => void
 }
 
-const TABS = ['Datos de la empresa', 'Precios pactados', 'Administradores']
+const TABS = ['Datos de la empresa', 'Precios pactados', 'Declaraciones anuales', 'Administradores']
 
 const inputStyle = {
   background: 'var(--input)',
@@ -27,14 +28,7 @@ const inputStyle = {
 } as const
 
 const mxn = (n: number) => n.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })
-const today = () => new Date().toISOString().slice(0, 10)
 
-interface PriceRow {
-  subscriptionPlanId: number | ''
-  priceMxn: string
-  validFrom: string
-  validTo: string
-}
 
 /**
  * Perfil de empresa de una alianza (spec-perfil-empresa §5.1): lo que la alianza no tiene (datos
@@ -110,7 +104,9 @@ export function CompanyProfileModal({ open, partner, onClose }: Props) {
         ) : tab === 0 ? (
           <DatosTab profile={profile} onSaved={() => void load(partner.id)} />
         ) : tab === 1 ? (
-          <PreciosTab profile={profile} onSaved={() => void load(partner.id)} />
+          <PreciosPactadosTab profile={profile} onSaved={() => void load(partner.id)} />
+        ) : tab === 2 ? (
+          <PlanAnualTab profile={profile} onSaved={() => void load(partner.id)} />
         ) : (
           <AdminsTab profile={profile} onSaved={() => void load(partner.id)} />
         )}
@@ -133,6 +129,8 @@ function DatosTab({ profile, onSaved }: { profile: CompanyProfile; onSaved: () =
   const [executiveUserId, setExecutiveUserId] = useState(profile.accountExecutiveUserId ?? '')
   const [hasSso, setHasSso] = useState(profile.hasSso)
   const [isActive, setIsActive] = useState(profile.isActive)
+  // Producto (spec-vista-empresarial-empleados §1): decide qué opciones del portal Mi empresa ve la empresa.
+  const [product, setProduct] = useState<CompanyProduct>(profile.product ?? 1)
   const [executives, setExecutives] = useState<{ userId: string; name: string }[]>([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -168,6 +166,7 @@ function DatosTab({ profile, onSaved }: { profile: CompanyProfile; onSaved: () =
       accountExecutiveUserId: executiveUserId || null,
       hasSso,
       isActive,
+      product,
       })
     } catch (e) {
       // Acción de servidor sin respuesta (cliente viejo tras recompilar, etc.): no dejar el botón girando.
@@ -211,6 +210,13 @@ function DatosTab({ profile, onSaved }: { profile: CompanyProfile; onSaved: () =
             <input value={stripeCustomerId} onChange={(e) => setStripeCustomerId(e.target.value)} placeholder="cus_…" className="w-full px-3 py-2.5 rounded-lg text-[14px] outline-none" style={{ ...inputStyle, ...MONO }} />
           </Campo>
         )}
+        <Campo label="Producto" ayuda="Decide qué ve la empresa en Mi empresa. Empleados = declaración anual de sueldos y salarios vía Godín.">
+          <select value={product} onChange={(e) => setProduct(Number(e.target.value) as CompanyProduct)} className="w-full px-3 py-2.5 rounded-lg text-[14px] outline-none cursor-pointer" style={inputStyle}>
+            {([1, 2, 3] as CompanyProduct[]).map((p) => (
+              <option key={p} value={p}>{COMPANY_PRODUCT_LABEL[p]}</option>
+            ))}
+          </select>
+        </Campo>
         <Campo label="Ejecutivo de cuenta" ayuda="Recibe los resúmenes de lotes y avisos del estado de cuenta.">
           <select value={executiveUserId} onChange={(e) => setExecutiveUserId(e.target.value)} className="w-full px-3 py-2.5 rounded-lg text-[14px] outline-none cursor-pointer" style={inputStyle}>
             <option value="">Sin ejecutivo de cuenta</option>
@@ -247,108 +253,6 @@ function DatosTab({ profile, onSaved }: { profile: CompanyProfile; onSaved: () =
 }
 
 /* ============================= Precios ============================= */
-function PreciosTab({ profile, onSaved }: { profile: CompanyProfile; onSaved: () => void }) {
-  const [rows, setRows] = useState<PriceRow[]>(() =>
-    profile.prices.map((p) => ({
-      subscriptionPlanId: p.subscriptionPlanId,
-      priceMxn: String(p.priceMxn),
-      validFrom: p.validFrom.slice(0, 10),
-      validTo: p.validTo?.slice(0, 10) ?? '',
-    })),
-  )
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
-
-  const planById = useMemo(() => new Map(profile.planOptions.map((p) => [p.id, p])), [profile.planOptions])
-
-  const update = (i: number, patch: Partial<PriceRow>) =>
-    setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, ...patch } : r)))
-
-  const addRow = () => setRows((prev) => [...prev, { subscriptionPlanId: '', priceMxn: '', validFrom: today(), validTo: '' }])
-
-  const valid = rows.every((r) => r.subscriptionPlanId !== '' && r.priceMxn.trim() !== '' && Number(r.priceMxn) >= 0 && r.validFrom !== '')
-
-  const submit = async () => {
-    if (!valid || saving) return
-    setSaving(true)
-    setError(null)
-    setSaved(false)
-    const prices: CompanyPriceInput[] = rows.map((r) => ({
-      subscriptionPlanId: Number(r.subscriptionPlanId),
-      priceMxn: Number(r.priceMxn),
-      validFrom: r.validFrom,
-      validTo: r.validTo || null,
-    }))
-    const res = await saveCompanyPrices(profile.partnershipId, prices)
-    setSaving(false)
-    if (!res.success) {
-      setError(res.error.message)
-      return
-    }
-    setSaved(true)
-    onSaved()
-  }
-
-  if (!profile.hasProfile)
-    return <Aviso tipo="info">Primero guarda los datos de la empresa para capturar sus precios.</Aviso>
-
-  return (
-    <div className="flex flex-col gap-4">
-      <p className="text-[12.5px]" style={{ color: 'var(--ink-500)' }}>
-        Precio que paga la empresa por cada activación, por plan a futuro. Un plan sin precio pactado cobra el precio de lista.
-      </p>
-      {error && <Aviso tipo="error">{error}</Aviso>}
-      {saved && <Aviso tipo="ok">Precios guardados.</Aviso>}
-
-      {rows.length === 0 ? (
-        <div className="py-6 text-center text-[13px]" style={{ color: 'var(--ink-500)' }}>Sin precios pactados: aplica precio de lista.</div>
-      ) : (
-        <div className="flex flex-col gap-2">
-          {rows.map((r, i) => {
-            const plan = r.subscriptionPlanId !== '' ? planById.get(Number(r.subscriptionPlanId)) : undefined
-            return (
-              <div key={i} className="grid grid-cols-1 sm:grid-cols-[1.6fr_1fr_1fr_1fr_auto] gap-2 items-end p-3 rounded-xl" style={{ background: 'var(--ink-50)', border: '1px solid var(--border)' }}>
-                <Campo label="Plan">
-                  <select value={r.subscriptionPlanId} onChange={(e) => update(i, { subscriptionPlanId: e.target.value === '' ? '' : Number(e.target.value) })} className="w-full px-3 py-2 rounded-lg text-[13px] outline-none cursor-pointer" style={inputStyle}>
-                    <option value="">Selecciona…</option>
-                    {profile.planOptions.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name} · lista {mxn(p.listPrice)}</option>
-                    ))}
-                  </select>
-                </Campo>
-                <Campo label="Precio pactado" ayuda={plan ? `Lista: ${mxn(plan.listPrice)}` : undefined}>
-                  <input type="number" min={0} step="0.01" value={r.priceMxn} onChange={(e) => update(i, { priceMxn: e.target.value })} className="w-full px-3 py-2 rounded-lg text-[13px] outline-none" style={inputStyle} />
-                </Campo>
-                <Campo label="Desde">
-                  <input type="date" value={r.validFrom} onChange={(e) => update(i, { validFrom: e.target.value })} className="w-full px-3 py-2 rounded-lg text-[13px] outline-none" style={inputStyle} />
-                </Campo>
-                <Campo label="Hasta" ayuda="Vacío = sin fin">
-                  <input type="date" value={r.validTo} onChange={(e) => update(i, { validTo: e.target.value })} className="w-full px-3 py-2 rounded-lg text-[13px] outline-none" style={inputStyle} />
-                </Campo>
-                <button type="button" onClick={() => setRows((prev) => prev.filter((_, idx) => idx !== i))} aria-label="Quitar precio" className="w-9 h-9 rounded-lg flex items-center justify-center hover:opacity-80 cursor-pointer" style={{ background: 'var(--coral-soft)', color: 'var(--violet-ink)' }}>
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      <div className="flex items-center justify-between gap-3 pt-1">
-        <button type="button" onClick={addRow} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-bold cursor-pointer" style={{ background: 'var(--ink-50)', color: 'var(--ink-700)', border: '1px solid var(--border)' }}>
-          <Plus size={14} /> Agregar plan
-        </button>
-        <button type="button" onClick={() => void submit()} disabled={!valid || saving} className="px-5 py-2.5 rounded-full font-bold text-[13.5px] inline-flex items-center gap-2 transition hover:opacity-95 disabled:opacity-50 cursor-pointer" style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}>
-          {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
-          Guardar precios
-        </button>
-      </div>
-    </div>
-  )
-}
-
-/* ============================= Administradores ============================= */
 function AdminsTab({ profile, onSaved }: { profile: CompanyProfile; onSaved: () => void }) {
   const [adding, setAdding] = useState(false)
   const [fullName, setFullName] = useState('')
@@ -462,6 +366,110 @@ function AdminsTab({ profile, onSaved }: { profile: CompanyProfile; onSaved: () 
 }
 
 /* ============================= piezas ============================= */
+/* ============================= Declaraciones anuales (producto Empleados) ============================= */
+function PlanAnualTab({ profile, onSaved }: { profile: CompanyProfile; onSaved: () => void }) {
+  const currentYear = new Date().getFullYear()
+  const [fiscalYear, setFiscalYear] = useState(String(currentYear))
+  const [contracted, setContracted] = useState('')
+  const [unitPrice, setUnitPrice] = useState('')
+  const [expiresAt, setExpiresAt] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
+
+  const sinProducto = profile.product === 1
+  const existing = profile.annualPlans.find((p) => String(p.fiscalYear) === fiscalYear)
+  const canSubmit = !sinProducto && profile.hasProfile && Number(contracted) > 0 && Number(fiscalYear) >= 2020
+
+  const submit = async () => {
+    if (!canSubmit || saving) return
+    setSaving(true)
+    setError(null)
+    setSaved(false)
+    const res = await saveCompanyAnnualPlan({
+      partnershipId: profile.partnershipId,
+      fiscalYear: Number(fiscalYear),
+      declarationsContracted: Number(contracted),
+      unitPriceMxn: unitPrice.trim() === '' ? null : Number(unitPrice),
+      expiresAt: expiresAt || null,
+    })
+    setSaving(false)
+    if (!res.success) {
+      setError(res.error.message)
+      return
+    }
+    setSaved(true)
+    setContracted('')
+    onSaved()
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {sinProducto && <Aviso tipo="info">Esta empresa tiene el producto Contabilízate. Para contratar declaraciones anuales cambia el producto a Empleados o Ambos en "Datos de la empresa".</Aviso>}
+      {!profile.hasProfile && <Aviso tipo="info">Primero guarda el perfil de la empresa.</Aviso>}
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      {saved && <Aviso tipo="ok">Plan anual guardado.</Aviso>}
+
+      <div className="text-[12.5px]" style={{ color: 'var(--ink-500)' }}>
+        Una declaración anual por empleado y ejercicio. Cada empleado invitado consume una del cupo; el cupo de un ejercicio nunca baja de lo ya asignado.
+      </div>
+
+      {profile.annualPlans.length > 0 && (
+        <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--border)' }}>
+          <table className="w-full text-left text-[13px]" style={{ borderCollapse: 'collapse' }}>
+            <thead>
+              <tr style={{ background: 'var(--ink-50)', color: 'var(--ink-500)' }}>
+                <th className="px-3 py-2 font-bold text-[11.5px]">Ejercicio</th>
+                <th className="px-3 py-2 font-bold text-[11.5px]">Contratadas</th>
+                <th className="px-3 py-2 font-bold text-[11.5px]">Asignadas</th>
+                <th className="px-3 py-2 font-bold text-[11.5px]">Disponibles</th>
+                <th className="px-3 py-2 font-bold text-[11.5px]">Precio c/u</th>
+                <th className="px-3 py-2 font-bold text-[11.5px]">Vence</th>
+              </tr>
+            </thead>
+            <tbody>
+              {profile.annualPlans.map((p) => (
+                <tr key={p.id} style={{ borderTop: '1px solid var(--border)' }}>
+                  <td className="px-3 py-2 font-bold">{p.fiscalYear}</td>
+                  <td className="px-3 py-2">{p.declarationsContracted}</td>
+                  <td className="px-3 py-2">{p.assigned}</td>
+                  <td className="px-3 py-2">
+                    <Badge kind={p.available === 0 ? 'coral' : p.available <= 30 ? 'amber' : 'brand'}>{p.available}</Badge>
+                  </td>
+                  <td className="px-3 py-2">{p.unitPriceMxn == null ? 'Lista' : mxn(p.unitPriceMxn)}</td>
+                  <td className="px-3 py-2">{p.expiresAt ? p.expiresAt.slice(0, 10) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Campo label="Ejercicio" ayuda={existing ? `Ya hay ${existing.declarationsContracted} contratadas; al guardar se reemplaza el cupo.` : 'El ejercicio que se declara (2026 se presenta en abril de 2027).'}>
+          <input type="number" min={2020} max={currentYear} value={fiscalYear} onChange={(e) => setFiscalYear(e.target.value)} className="w-full px-3 py-2.5 rounded-lg text-[14px] outline-none" style={inputStyle} />
+        </Campo>
+        <Campo label="Declaraciones contratadas" ayuda={existing ? `Mínimo ${existing.assigned} (ya asignadas).` : undefined}>
+          <input type="number" min={1} value={contracted} onChange={(e) => setContracted(e.target.value)} placeholder={existing ? String(existing.declarationsContracted) : '300'} className="w-full px-3 py-2.5 rounded-lg text-[14px] outline-none" style={inputStyle} />
+        </Campo>
+        <Campo label="Precio por declaración (MXN)" ayuda="Vacío = precio de lista del plan Godín.">
+          <input type="number" min={0} step="0.01" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} className="w-full px-3 py-2.5 rounded-lg text-[14px] outline-none" style={inputStyle} />
+        </Campo>
+        <Campo label="Vigencia" ayuda="Opcional.">
+          <input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} className="w-full px-3 py-2.5 rounded-lg text-[14px] outline-none" style={inputStyle} />
+        </Campo>
+      </div>
+
+      <div className="flex justify-end pt-1">
+        <button type="button" onClick={() => void submit()} disabled={!canSubmit || saving} className="px-5 py-2.5 rounded-full font-bold text-[13.5px] inline-flex items-center gap-2 transition hover:opacity-95 disabled:opacity-50 cursor-pointer" style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}>
+          {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+          {existing ? 'Actualizar cupo' : 'Contratar declaraciones'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function Campo({ label, ayuda, children }: { label: string; ayuda?: string; children: React.ReactNode }) {
   return (
     <div>

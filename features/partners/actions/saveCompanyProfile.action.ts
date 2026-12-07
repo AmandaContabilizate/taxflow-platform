@@ -1,9 +1,9 @@
 "use server";
 
-import { ApiError, fetchPut } from "@/lib/api";
+import { ApiError, fetchPost, fetchPut } from "@/lib/api";
 import { API_ROUTES } from "@/lib/api/apiRoutes";
 import { type Result, err, ok } from "@/lib/common";
-import type { CompanyPriceInput, PartnersError, SaveCompanyProfileInput } from "../types";
+import type { CompanyPriceInput, PartnersError, SaveCompanyAnnualPlanInput, SaveCompanyProfileInput } from "../types";
 
 function detailOf(e: ApiError): string {
   return typeof e.body === "object" && e.body !== null && "detail" in e.body
@@ -24,13 +24,27 @@ export async function saveCompanyProfile(input: SaveCompanyProfileInput): Promis
   }
 }
 
+/** Producto Empleados: contrata o amplía el cupo anual de un ejercicio (POST empresas/{id}/plan-anual). */
+export async function saveCompanyAnnualPlan(input: SaveCompanyAnnualPlanInput): Promise<Result<true, PartnersError>> {
+  try {
+    const { partnershipId, ...body } = input;
+    await fetchPost<unknown>(API_ROUTES.EMPRESAS.PLAN_ANUAL(partnershipId), body, "empresas");
+    return ok(true);
+  } catch (e) {
+    if (e instanceof ApiError) return err({ statusCode: e.status, message: detailOf(e) });
+    console.error("[saveCompanyAnnualPlan] Error:", e);
+    return err({ statusCode: 500, message: "No pudimos guardar el plan anual." });
+  }
+}
+
 /** Reemplaza la lista de precios pactados (PUT empresas/{id}/precios). */
 export async function saveCompanyPrices(
   partnershipId: number,
   prices: CompanyPriceInput[],
+  discountPercent: number | null = null,
 ): Promise<Result<true, PartnersError>> {
   try {
-    await fetchPut<unknown>(API_ROUTES.EMPRESAS.PRECIOS(partnershipId), { prices }, "empresas");
+    await fetchPut<unknown>(API_ROUTES.EMPRESAS.PRECIOS(partnershipId), { prices, discountPercent }, "empresas");
     return ok(true);
   } catch (e) {
     if (e instanceof ApiError) return err({ statusCode: e.status, message: detailOf(e) });

@@ -56,6 +56,36 @@ export interface CompanyPlanOption {
 /** 1 Stripe · 2 Transferencia. */
 export type CompanyBillingMode = 1 | 2;
 
+/** 1 Contabilízate · 2 Empleados (declaración anual 605 vía Godín) · 3 Ambos. Decide el menú de Mi empresa. */
+export type CompanyProduct = 1 | 2 | 3;
+
+export const COMPANY_PRODUCT_LABEL: Record<CompanyProduct, string> = {
+  1: 'Contabilízate',
+  2: 'Empleados',
+  3: 'Ambos',
+};
+
+/** Cupo de declaraciones anuales contratadas por ejercicio (producto Empleados). */
+export interface CompanyAnnualPlan {
+  id: number;
+  fiscalYear: number;
+  declarationsContracted: number;
+  /** Asignaciones vigentes = cupo usado. */
+  assigned: number;
+  available: number;
+  unitPriceMxn: number | null;
+  contractedAt: string;
+  expiresAt: string | null;
+}
+
+export interface SaveCompanyAnnualPlanInput {
+  partnershipId: number;
+  fiscalYear: number;
+  declarationsContracted: number;
+  unitPriceMxn: number | null;
+  expiresAt: string | null;
+}
+
 export interface CompanyProfile {
   partnershipId: number;
   partnershipName: string;
@@ -78,10 +108,14 @@ export interface CompanyProfile {
   accountExecutiveName: string | null;
   hasSso: boolean;
   isActive: boolean;
+  product: CompanyProduct;
+  /** Descuento sobre lista (0–100) para planes sin precio pactado; null = sin descuento. */
+  discountPercent: number | null;
   linkedUsersCount: number;
   prices: CompanyPrice[];
   admins: CompanyAdmin[];
   planOptions: CompanyPlanOption[];
+  annualPlans: CompanyAnnualPlan[];
 }
 
 export interface SaveCompanyProfileInput {
@@ -98,6 +132,7 @@ export interface SaveCompanyProfileInput {
   accountExecutiveUserId: string | null;
   hasSso: boolean;
   isActive: boolean;
+  product: CompanyProduct;
 }
 
 export interface CompanyPriceInput {
