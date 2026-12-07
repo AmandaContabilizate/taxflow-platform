@@ -62,6 +62,7 @@ import {
   EmpresaFacturacionScreen,
   EmpresasVistaScreen,
   EmpresaUsuariosScreen,
+  EmpresaGastosScreen,
   VentasPorActivarScreen,
   MisClientesScreen,
   NotificacionesScreen,
@@ -74,6 +75,7 @@ import {
   ReferidosScreen,
   ProximamenteScreen,
   ReglasDeducibilidadScreen,
+  TipsFiscalesScreen,
   ActividadesPendientesScreen,
   RegularizacionesScreen,
   RenovacionesScreen,
@@ -171,6 +173,28 @@ export default function Dashboard({ fullName, email, rfc, role, permissions, use
   const go = (s: Screen) => {
     setParams({
       s,
+      rfc: null,
+      regimen: null,
+      decl: null,
+      year: null,
+      period: null,
+      status: null,
+      skip: null,
+      pmode: null,
+      pyear: null,
+      pmonth: null,
+      estatus: null,
+      tip: null,
+    })
+    setMobileOpen(false)
+    window.scrollTo(0, 0)
+  }
+
+  // Tips fiscales (spec-tips-fiscales §6): el detalle lleva el id en la URL (?s=tip-detail&tip=123).
+  const openTip = (tipId: number) => {
+    setParams({
+      s: 'tip-detail',
+      tip: tipId,
       rfc: null,
       regimen: null,
       decl: null,
@@ -316,6 +340,8 @@ export default function Dashboard({ fullName, email, rfc, role, permissions, use
             autoOpenPlanPicker={autoOpenPlanPicker}
             onPlanPickerHandled={() => setAutoOpenPlanPicker(false)}
             goToPlanPicker={goToPlanPicker}
+            openTip={openTip}
+            tipId={Number(params.get('tip')) || null}
           />
         </main>
       </div>
@@ -346,9 +372,13 @@ interface RouterProps {
   autoOpenPlanPicker: boolean;
   onPlanPickerHandled: () => void;
   goToPlanPicker: () => void;
+  /** Tips fiscales: abre el detalle con ?tip=id. */
+  openTip: (tipId: number) => void;
+  /** Id del tip abierto (?tip=). */
+  tipId: number | null;
 }
 
-function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, onLogout, signingOut, role, permissions, userId, phoneNumber, emailChangeBlockedBy, autoOpenPlanPicker, onPlanPickerHandled, goToPlanPicker }: RouterProps) {
+function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, onLogout, signingOut, role, permissions, userId, phoneNumber, emailChangeBlockedBy, autoOpenPlanPicker, onPlanPickerHandled, goToPlanPicker, openTip, tipId }: RouterProps) {
   const roleKey = normalizeRole(role);
   const isGuest = roleKey === 'guest';
 
@@ -413,6 +443,9 @@ function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, o
     }
     if (screen === 'empresa-usuarios') {
       return <EmpresaUsuariosScreen />;
+    }
+    if (screen === 'empresa-gastos') {
+      return <EmpresaGastosScreen canExport={permissions.includes('Empresa.Exportar')} />;
     }
     if (screen === 'home') {
       // Cada dashboard tiene su propio permiso (Dashboard.*), administrable por rol.
@@ -547,6 +580,9 @@ function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, o
     if (screen === 'reglas-deducibilidad') {
       return <ReglasDeducibilidadScreen />;
     }
+    if (screen === 'tips-fiscales') {
+      return <TipsFiscalesScreen />;
+    }
     if (screen === 'actividades-pendientes') {
       return <ActividadesPendientesScreen permissions={permissions} />;
     }
@@ -575,6 +611,7 @@ function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, o
         <HomeScreen
           go={go}
           firstName={firstName}
+          openTip={openTip}
         />
       );
     case 'vista-fiscal':
@@ -594,9 +631,9 @@ function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, o
     case 'estatussat':
       return <EstatusSatScreen go={go} />;
     case 'aprende':
-      return <AprendeScreen go={go} />;
+      return <AprendeScreen go={go} openTip={openTip} />;
     case 'tip-detail':
-      return <TipDetailScreen go={go} />;
+      return <TipDetailScreen go={go} tipId={tipId} />;
     case 'tramites':
       return <TramitesScreen onContratar={goToPlanPicker} go={go} />;
     case 'plan':

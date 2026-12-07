@@ -79,7 +79,10 @@ export type Screen =
   | 'empresa-diagnostico'
   | 'empresa-facturacion'
   | 'empresa-usuarios'
+  // Producto Empleados (spec-vista-empresarial-empleados): gastos deducibles agrupados
+  | 'empresa-gastos'
   | 'reglas-deducibilidad'
+  | 'tips-fiscales'
   // Bandeja global de actividades sin régimen (Gerente de Operaciones)
   | 'actividades-pendientes'
   // Monitor de solicitudes de descarga SAT/Fispal (solo Developer)

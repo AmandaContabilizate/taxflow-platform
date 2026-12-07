@@ -50,6 +50,10 @@ export const API_BASE_URLS = {
   empresas: `${BASE_PROCEDURES}/empresas`,
   // Perfil Empresa, lado empresa ("Mi empresa": la alianza sale del token). Sin /SQLServer.
   empresa: `${BASE_PROCEDURES}/empresa`,
+  // Tips fiscales al cliente (spec-tips-fiscales): cliente, catálogo y cron. Sin /SQLServer.
+  tips: `${BASE_PROCEDURES}/tips`,
+  // Tips del expediente del cliente (api/taxpayers/{id}/tips). Sin /SQLServer.
+  taxpayer_tips: `${BASE_PROCEDURES}/taxpayers`,
   // Lado de la persona: "Empresas que pueden ver mi información" (consentimiento). Sin /SQLServer.
   mis_empresas: `${BASE_PROCEDURES}/mis-empresas`,
   // Usuarios de mi empresa (Identity): alta, rol y baja de quien entra al portal de la empresa. Sin /SQLServer.

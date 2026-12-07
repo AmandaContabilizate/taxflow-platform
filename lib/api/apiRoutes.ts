@@ -206,6 +206,8 @@ export const API_ROUTES = {
     LIST: "",
     PERFIL: (partnershipId: number) => `/${partnershipId}/perfil`,
     PRECIOS: (partnershipId: number) => `/${partnershipId}/precios`,
+    /** Producto Empleados: cupo de declaraciones anuales por ejercicio (spec-vista-empresarial-empleados §5.2). */
+    PLAN_ANUAL: (partnershipId: number) => `/${partnershipId}/plan-anual`,
     ACTIVACIONES_PENDIENTES: "/activaciones/pendientes",
     ACTIVAR_PERSONA: (partnershipId: number, personId: number) => `/${partnershipId}/personas/${personId}/activar`,
     LOTES: "/lotes",
@@ -221,6 +223,21 @@ export const API_ROUTES = {
     ESTADO_CUENTA_PAGADO: (statementId: number) => `/estados-cuenta/${statementId}/pagado`,
   },
   // "Mi empresa" (portal de la empresa). apiType "empresa" (Procedures)
+  /** Tips fiscales (spec-tips-fiscales §6): cliente (api/tips), catálogo (Fiscal.AdministrarTips) y expediente. */
+  TIPS: {
+    LIST: "",
+    DETAIL: (id: number) => `/${id}`,
+    DISMISS: (id: number) => `/${id}/dismiss`,
+    CATALOG: "/catalog",
+    CATALOG_OPTIONS: "/catalog/options",
+    CATALOG_ITEM: (id: number) => `/catalog/${id}`,
+    CATALOG_ACTIVE: (id: number) => `/catalog/${id}/active`,
+    CATALOG_PREVIEW: "/catalog/preview",
+  },
+  TAXPAYER_TIPS: {
+    LIST: (taxpayerId: number) => `/${taxpayerId}/tips`,
+    EVALUATE: (taxpayerId: number) => `/${taxpayerId}/tips/evaluate`,
+  },
   EMPRESA: {
     RESUMEN: "/resumen",
     PERSONAS: "/personas",
@@ -237,6 +254,12 @@ export const API_ROUTES = {
     SERVICIOS: "/personas/servicios",
     SERVICIOS_CONTRATAR: "/personas/servicios/contratar",
     SERVICIO_BAJA: (subscriptionId: number) => `/personas/servicios/${subscriptionId}/baja`,
+    /** Producto Empleados (spec-vista-empresarial-empleados §5.2). */
+    GASTOS: "/gastos",
+    GASTOS_EXPORTAR: "/gastos/exportar",
+    PERSONA_GASTOS: (personId: number) => `/personas/${personId}/gastos`,
+    RECORDATORIO: "/personas/recordatorio",
+    CONFIGURACION: "/configuracion",
   },
   // Usuarios de mi empresa. apiType "empresa_usuarios" (Identity)
   EMPRESA_USUARIOS: {

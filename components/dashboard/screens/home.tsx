@@ -8,6 +8,7 @@ import { FiscalCredibility } from '../fiscal-credibility'
 import { FiscalScore } from '../fiscal-score'
 import { FinancialSummary } from '../financial-summary'
 import { ReferidosPromo } from '../referidos-promo'
+import { TipsHomeCard } from '../tips/tips-home-card'
 import type { GoFn } from '../types'
 import { Btn, CiecWarningBanner, VideoSlot } from '../ui'
 import { UpcomingDates } from '../upcoming-dates'
@@ -18,9 +19,11 @@ import { NeedsSatConnect } from './needs-sat-connect'
 interface Props {
   go: GoFn
   firstName: string
+  /** Abre el detalle de un tip fiscal (tip-detail con ?tip=id). */
+  openTip?: (tipId: number) => void
 }
 
-export function HomeScreen({ go }: Props) {
+export function HomeScreen({ go, openTip }: Props) {
   const { hasRfc, loading } = useHasRfc()
   const { selectedRfcInfo } = useRfcStore()
 
@@ -56,6 +59,9 @@ export function HomeScreen({ go }: Props) {
       <ReferidosPromo go={go} />
 
       <FiscalCredibility go={go} />
+
+      {/* Tips fiscales por régimen (spec-tips-fiscales §6): 3 de mayor severidad; no se pinta si no hay. */}
+      {openTip && <TipsHomeCard go={go} openTip={openTip} />}
 
       <FinancialSummary />
 

@@ -52,6 +52,7 @@ import { Badge, Btn, Card, CiecUpdateModal, CiecValidationBadge, ErrorState, NoA
 import { ArmarVentaModal } from './armar-venta-modal'
 import { VentasAbiertas } from './ventas-abiertas'
 import { TabDiagnostico } from './tab-diagnostico'
+import { TabTipsFiscales } from './tab-tips-fiscales'
 import { TabVistaCliente } from './tab-vista-cliente'
 import { PredeclaracionModal } from './predeclaracion-modal'
 
@@ -135,6 +136,8 @@ const TAB_PRODUCTOS = 'Productos'
 const TAB_DOCUMENTOS = 'Documentos'
 const TAB_DIAGNOSTICO = 'Diagnóstico'
 const TAB_VISTA_CLIENTE = 'Vista del cliente'
+// Tips fiscales por régimen (spec-tips-fiscales §6): claim Clientes.VerTipsFiscales (Clientes › Tips fiscales).
+const TAB_TIPS = 'Tips fiscales'
 
 const TAB_LABEL: Record<ExpedienteTab, string> = {
   resumen: TAB_RESUMEN,
@@ -162,15 +165,17 @@ export function ExpedienteCliente({ taxpayerId, permissions, onBack, initialTab 
   const canDeactivate = permissions.includes('Contador.DeactivateTaxpayer')
   // Cambio del correo de acceso de la cuenta del cliente (SAC / gerencia / admin).
   const canChangeEmail = permissions.includes('Contador.UpdateClientEmail')
+  const canTips = permissions.includes('Clientes.VerTipsFiscales')
   const tabs = useMemo(() => {
     const t = [TAB_RESUMEN]
     if (canCredentials) t.push(TAB_CREDENCIALES)
     t.push(TAB_PRODUCTOS)
     if (canDocs) t.push(TAB_DOCUMENTOS)
     if (canDiagnostico) t.push(TAB_DIAGNOSTICO)
+    if (canTips) t.push(TAB_TIPS)
     if (canVistaCliente) t.push(TAB_VISTA_CLIENTE)
     return t
-  }, [canCredentials, canDocs, canDiagnostico, canVistaCliente])
+  }, [canCredentials, canDocs, canDiagnostico, canTips, canVistaCliente])
   const [tab, setTab] = useState(() => {
     const idx = initialTab ? tabs.indexOf(TAB_LABEL[initialTab]) : 0
     return idx >= 0 ? idx : 0
@@ -343,6 +348,7 @@ export function ExpedienteCliente({ taxpayerId, permissions, onBack, initialTab 
           }}
         />
       )}
+      {activeTab === TAB_TIPS && canTips && <TabTipsFiscales taxpayerId={taxpayerId} />}
       {activeTab === TAB_VISTA_CLIENTE && canVistaCliente && (
         <TabVistaCliente taxpayerId={taxpayerId} legalName={data.legalName} />
       )}
