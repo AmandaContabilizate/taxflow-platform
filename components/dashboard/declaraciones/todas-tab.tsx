@@ -15,6 +15,8 @@ import {
   TabEmpty,
   TabError,
   TabLoading,
+  kindFacet,
+  presentationFacet,
   statusFacet,
   useDeclarationFilters,
   useRfcResource,
@@ -39,7 +41,7 @@ export function TodasTab({ onViewDetail, currentUser }: Props) {
   const items = state.status === 'ready' ? withoutUnknownStatus(state.data.items) : []
   const commentItem = commentFor != null ? items.find((d) => d.declarationId === commentFor) : undefined
   const commentClosed = commentItem?.statusCode === 'RegimeCancelled' || commentItem?.statusCode === 'CommercialCancelled'
-  const { filtered, filters } = useDeclarationFilters(items, [statusFacet])
+  const { filtered, filters } = useDeclarationFilters(items, [statusFacet, kindFacet, presentationFacet])
   const groups = groupByYearAndRegime(filtered)
 
   if (state.status === 'loading') return <TabLoading label="Cargando tus declaraciones…" />

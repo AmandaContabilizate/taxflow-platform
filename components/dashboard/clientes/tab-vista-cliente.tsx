@@ -9,15 +9,18 @@ import { ClientDeclarationDetail } from '../declaraciones/client-declaration-det
 import { SatReadingButton } from '../declaraciones/declaration-sat-reading'
 import {
   DeclarationFilters,
-  KIND_FUTURE_PLAN,
   PRESENTED_CODES,
   TabEmpty,
   TabError,
   TabLoading,
   declarationStatusBadge,
+  declarationTypeLine,
+  filingLabel,
   filingTitle,
   monthYear,
   regularizationBadge,
+  kindFacet,
+  presentationFacet,
   resolvePdfUrl,
   statusFacet,
   useDeclarationFilters,
@@ -58,7 +61,7 @@ export function TabVistaCliente({ taxpayerId, legalName }: Props) {
   }, [load])
 
   const items = state.status === 'ready' ? state.items : []
-  const { filtered, filters } = useDeclarationFilters(items, [statusFacet])
+  const { filtered, filters } = useDeclarationFilters(items, [statusFacet, kindFacet, presentationFacet])
 
   // Resumen al pie con las palabras que lee el cliente, no con nuestros códigos.
   const resumen = useMemo(() => {
@@ -172,8 +175,7 @@ export function TabVistaCliente({ taxpayerId, legalName }: Props) {
                     {filtered.map((d) => {
                       const status = declarationStatusBadge(d.statusCode, d.statusLabel)
                       const presented = PRESENTED_CODES.has(d.statusCode)
-                      const isFuturePlan = d.declarationKind === KIND_FUTURE_PLAN
-                      const regularization = regularizationBadge(d.declarationKind, d.statusCode)
+                                      const regularization = regularizationBadge(d.declarationKind, d.statusCode)
                       const title =
                         d.periodicity === 'Anual' || !d.month
                           ? `Ejercicio ${d.fiscalYear}`
@@ -197,9 +199,11 @@ export function TabVistaCliente({ taxpayerId, legalName }: Props) {
                                 aria-hidden
                               />
                               <Badge kind={status.kind}>{status.label}</Badge>
-                              {(d.complementNumber ?? 0) > 0 && <Badge>Complementaria</Badge>}
-                              {isFuturePlan && <Badge kind="sky">Plan a futuro</Badge>}
+                              {(d.complementNumber ?? 0) > 0 && <Badge>{filingLabel(d.complementNumber)}</Badge>}
                               {regularization && <Badge kind={regularization.kind}>{regularization.label}</Badge>}
+                            </div>
+                            <div className="text-[12px] mt-1" style={{ color: 'var(--ink-500)' }}>
+                              {declarationTypeLine(d)}
                             </div>
                           </td>
                           <td className="px-3 py-3">

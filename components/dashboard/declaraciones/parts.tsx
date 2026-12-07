@@ -109,6 +109,31 @@ export function filingLabel(complementNumber: number | null | undefined): string
   return (complementNumber ?? 0) > 0 ? `Complementaria ${complementNumber}` : 'Normal'
 }
 
+export function declarationKindLabel(kind: number | null): 'Regularización' | 'Plan a futuro' | null {
+  if (kind === KIND_REGULARIZATION) return 'Regularización'
+  if (kind === KIND_FUTURE_PLAN) return 'Plan a futuro'
+  return null
+}
+
+interface TypeLineInput {
+  declarationKind: number | null
+  complementNumber?: number
+  complementCount?: number
+}
+
+/** "Regularización · Normal", "Plan a futuro · Normal · con 2 complementarias", "Regularización · Complementaria 1", "Normal". */
+export function declarationTypeLine(d: TypeLineInput): string {
+  const parts: string[] = []
+  const kind = declarationKindLabel(d.declarationKind)
+  if (kind) parts.push(kind)
+  parts.push(filingLabel(d.complementNumber))
+  const count = d.complementCount ?? 0
+  if ((d.complementNumber ?? 0) === 0 && count > 0) {
+    parts.push(`con ${count} ${count === 1 ? 'complementaria' : 'complementarias'}`)
+  }
+  return parts.join(' · ')
+}
+
 /** Periodo + presentación, solo si es complementaria: "Marzo 2026 · Complementaria 1". */
 export function filingTitle(periodo: string, complementNumber: number | null | undefined): string {
   return (complementNumber ?? 0) > 0 ? `${periodo} · ${filingLabel(complementNumber)}` : periodo
@@ -199,6 +224,18 @@ export const statusFacet: DeclarationFacet<{ statusCode: string; statusLabel: st
   key: 'status',
   label: 'Estatus',
   valueOf: (d) => declarationStatusBadge(d.statusCode, d.statusLabel).label,
+}
+
+export const kindFacet: DeclarationFacet<{ declarationKind: number | null }> = {
+  key: 'kind',
+  label: 'Tipo',
+  valueOf: (d) => declarationKindLabel(d.declarationKind) ?? 'Sin contratar',
+}
+
+export const presentationFacet: DeclarationFacet<{ complementNumber?: number; complementCount?: number }> = {
+  key: 'presentation',
+  label: 'Presentación',
+  valueOf: (d) => ((d.complementNumber ?? 0) > 0 || (d.complementCount ?? 0) > 0 ? 'Con complementaria' : 'Normal'),
 }
 
 interface FacetFilterState {
