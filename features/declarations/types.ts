@@ -127,6 +127,9 @@ export interface RegularizationMonth {
   badge: RegularizationBadge
   /** 0 = Normal; >0 = complementaria comprada (llega como mes contratado). */
   complementNumber?: number
+  taxRegimeId?: number | null
+  regimeSatCode?: string | null
+  regimeName?: string | null
 }
 
 export interface Regularizations {
@@ -149,6 +152,9 @@ export interface FuturePlanItem {
   statusId: number
   statusLabel: string
   badge: FuturePlanBadge
+  taxRegimeId?: number | null
+  regimeSatCode?: string | null
+  regimeName?: string | null
 }
 
 export interface FuturePlan {

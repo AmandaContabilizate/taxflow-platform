@@ -19,6 +19,7 @@ import {
   monthYear,
   regularizationBadge,
   resolvePdfUrl,
+  statusFacet,
   useDeclarationFilters,
   withoutUnknownStatus,
 } from '../declaraciones/parts'
@@ -57,7 +58,7 @@ export function TabVistaCliente({ taxpayerId, legalName }: Props) {
   }, [load])
 
   const items = state.status === 'ready' ? state.items : []
-  const { filtered, filters } = useDeclarationFilters(items)
+  const { filtered, filters } = useDeclarationFilters(items, [statusFacet])
 
   // Resumen al pie con las palabras que lee el cliente, no con nuestros códigos.
   const resumen = useMemo(() => {

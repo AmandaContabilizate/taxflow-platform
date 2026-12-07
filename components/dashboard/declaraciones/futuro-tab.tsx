@@ -5,6 +5,8 @@ import { getFuturePlan } from '@/features/declarations/actions/getFuturePlan.act
 import type { FuturePlanBadge } from '@/features/declarations/types'
 import { DISPLAY } from '../constants'
 import { Badge, Card, Divider, Pill } from '../ui'
+import { DeclarationYearGroups } from './declaration-year-groups'
+import { groupByYearAndRegime } from './group-declarations'
 import {
   DeclarationFilters,
   HeroTile,
@@ -26,6 +28,7 @@ export function FuturoTab() {
   const state = useRfcResource(getFuturePlan)
   const upcoming = state.status === 'ready' ? withoutUnknownStatus(state.data.upcoming) : []
   const { filtered, filters } = useDeclarationFilters(upcoming)
+  const groups = groupByYearAndRegime(filtered, 'asc')
 
   if (state.status === 'loading') return <TabLoading label="Cargando tu plan a futuro…" />
   if (state.status === 'error') return <TabError message={state.message} />
@@ -79,42 +82,41 @@ export function FuturoTab() {
             <div style={{ color: 'var(--ink-500)' }}>Sin próximas declaraciones programadas</div>
           </div>
         ) : (
-          <div>
-            {filtered.map((f, i) => {
+          <DeclarationYearGroups
+            groups={groups}
+            getKey={(f) => f.declarationId}
+            renderItem={(f) => {
               const badge = BADGE[f.badge]
               const isNext = f.badge === 'Siguiente'
               return (
-                <div key={f.declarationId}>
-                  <div className="flex items-center gap-3 px-5 py-4">
-                    <div
-                      className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
-                      style={{
-                        background: isNext ? 'var(--brand-100)' : 'var(--ink-50)',
-                        color: isNext ? 'var(--brand-700)' : 'var(--ink-500)',
-                      }}
-                    >
-                      {isNext ? <ClipboardCheck size={18} /> : <CalendarClock size={18} />}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <div className="font-bold text-[14.5px]" style={{ color: 'var(--ink-900)' }}>
-                          {monthYear(f.fiscalYear, f.month)}
-                        </div>
-                        <Badge kind={badge.kind}>{badge.label}</Badge>
-                      </div>
-
-                    </div>
-                    {!isNext && (
-                      <span className="text-[12px] flex items-center gap-1" style={{ color: 'var(--ink-500)' }}>
-                        <Lock size={12} /> Aún no inicia
-                      </span>
-                    )}
+                <div className="flex items-center gap-3 px-5 py-4">
+                  <div
+                    className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
+                    style={{
+                      background: isNext ? 'var(--brand-100)' : 'var(--ink-50)',
+                      color: isNext ? 'var(--brand-700)' : 'var(--ink-500)',
+                    }}
+                  >
+                    {isNext ? <ClipboardCheck size={18} /> : <CalendarClock size={18} />}
                   </div>
-                  {i < filtered.length - 1 && <Divider />}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="font-bold text-[14.5px]" style={{ color: 'var(--ink-900)' }}>
+                        {monthYear(f.fiscalYear, f.month)}
+                      </div>
+                      <Badge kind={badge.kind}>{badge.label}</Badge>
+                    </div>
+
+                  </div>
+                  {!isNext && (
+                    <span className="text-[12px] flex items-center gap-1" style={{ color: 'var(--ink-500)' }}>
+                      <Lock size={12} /> Aún no inicia
+                    </span>
+                  )}
                 </div>
               )
-            })}
-          </div>
+            }}
+          />
         )}
       </Card>
     </>
