@@ -4,8 +4,9 @@ import { AlertCircle, Building2, CircleDollarSign, Loader2, Plug, ShieldCheck, U
 import { useEffect, useState } from 'react'
 import { getMyCompanySummary } from '@/features/empresa/actions/getMyCompanySummary.action'
 import { getCompanyServices } from '@/features/empresa/actions/services.action'
-import { type CompanySummary, type EmpresaError, PERSON_STAGES } from '@/features/empresa/types'
-import { EmpBtn, FindingRow, KpiCard, Pill, SectionTitle, fmtMxn } from '../empresa/ui'
+import { setCompanyProduct } from '@/features/empresa/stores/companyProductStore'
+import { ANNUAL_STATUSES, type CompanySummary, type EmpresaError, PERSON_STAGES, hasEmpleadosProduct } from '@/features/empresa/types'
+import { EmpBtn, FindingRow, KpiCard, Pill, SectionTitle, fmtDate, fmtMxn } from '../empresa/ui'
 
 /** Embudo: pasos 1 a 9; "Con plan propio" (10) es un estado aparte y se muestra abajo como nota. */
 const FUNNEL_STAGES = PERSON_STAGES.filter((s) => s.value <= 9)
@@ -28,15 +29,21 @@ export function EmpresaResumenScreen({ partnershipId }: { partnershipId?: number
   const [services, setServices] = useState<{ activeServices: number; monthlyServicesCost: number } | null>(null)
   // Las barras del embudo arrancan en 0 y se llenan una vez (600 ms) cuando llegan los datos.
   const [filled, setFilled] = useState(false)
+  // Producto Empleados: ejercicio del bloque anual (undefined = vigente según la regla del 30 de abril).
+  const [fiscalYear, setFiscalYear] = useState<number | undefined>(undefined)
+  const currentYear = new Date().getFullYear()
 
   const load = async () => {
     setLoading(true)
     setError(null)
     try {
-      const [res, svc] = await Promise.all([getMyCompanySummary(partnershipId), getCompanyServices(partnershipId)])
+      const [res, svc] = await Promise.all([getMyCompanySummary(partnershipId, fiscalYear), getCompanyServices(partnershipId)])
       if (svc.success) setServices({ activeServices: svc.value.activeServices, monthlyServicesCost: svc.value.monthlyServicesCost })
-      if (res.success) setSummary(res.value.resumen)
-      else setError(res.error)
+      if (res.success) {
+        setSummary(res.value.resumen)
+        // El menú (sidebar) usa el producto; se lo pasamos para no pedir el resumen dos veces.
+        if (!partnershipId) setCompanyProduct(res.value.resumen.product)
+      } else setError(res.error)
     } catch (e) {
       console.error('[EmpresaResumenScreen] getMyCompanySummary falló:', e)
       setError({ statusCode: 500, message: 'No pudimos cargar tu empresa. Recarga la página e inténtalo de nuevo.' })
@@ -48,7 +55,7 @@ export function EmpresaResumenScreen({ partnershipId }: { partnershipId?: number
   useEffect(() => {
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [partnershipId])
+  }, [partnershipId, fiscalYear])
 
   useEffect(() => {
     if (!summary) return
@@ -81,6 +88,12 @@ export function EmpresaResumenScreen({ partnershipId }: { partnershipId?: number
   const semaforo = summary.semaforo ?? { enOrden: 0, conObservaciones: 0, riesgoAlto: 0, sinDatos: 0, sinAutorizacion: 0 }
   const activated = stageCounts['9'] ?? 0
   const ready = stageCounts['8'] ?? 0
+  // Producto Empleados (spec-vista-empresarial-empleados §6): bloque anual; con Empleados solo, se ocultan los
+  // bloques de activaciones mensuales; con Ambos se ven los dos.
+  const annual = summary.annual ?? null
+  const showContabilizate = !hasEmpleadosProduct(summary.product) || summary.product === 3
+  const annualPct = annual && annual.registered > 0 ? Math.round((annual.presented / annual.registered) * 100) : 0
+  const cupoTone = !annual?.hasPlan ? 'gray' : annual.available === 0 ? 'red' : annual.available <= 30 ? 'amber' : 'green'
 
   return (
     <div className="flex flex-col gap-4 max-w-full">
@@ -106,9 +119,90 @@ export function EmpresaResumenScreen({ partnershipId }: { partnershipId?: number
           )}
           {summary.hasSso && <Pill tone="blue">Entrada por SSO</Pill>}
           {summary.autoApproveBatches && <Pill tone="purple">Lotes automáticos</Pill>}
+          {hasEmpleadosProduct(summary.product) && <Pill tone="purple">Empleados · declaración anual</Pill>}
+          {hasEmpleadosProduct(summary.product) && (
+            <select value={fiscalYear ?? ''} onChange={(e) => setFiscalYear(e.target.value ? Number(e.target.value) : undefined)} className="emp-select" aria-label="Ejercicio del bloque anual">
+              <option value="">Ejercicio vigente</option>
+              {[currentYear, currentYear - 1, currentYear - 2].map((y) => <option key={y} value={y}>Ejercicio {y}</option>)}
+            </select>
+          )}
         </div>
       </div>
 
+      {annual && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <KpiCard dark label={`Declaraciones ${annual.fiscalYear}`} value={annual.hasPlan ? annual.contracted : '—'} foot={annual.hasPlan ? `${annual.assigned} asignadas · ${annual.available} disponibles` : 'Sin plan contratado para este ejercicio'} icon={<CircleDollarSign size={15} />} />
+            <KpiCard label="Empleados registrados" value={annual.registered} foot={`de ${annual.invited} invitado${annual.invited === 1 ? '' : 's'}${annual.invited > 0 ? ` · ${Math.round((annual.registered / annual.invited) * 100)} %` : ''}`} icon={<Users size={15} />} />
+            <KpiCard label="Presentadas" value={annual.presented} foot="anual 605 con acuse" icon={<ShieldCheck size={15} />} />
+            <KpiCard label="En proceso" value={annual.inProcess} foot="registrados sin presentar" icon={<Zap size={15} />} />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="emp-card">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <SectionTitle sub="Una declaración anual por empleado. Cada empleado invitado consume una.">Plan contratado · ejercicio {annual.fiscalYear}</SectionTitle>
+                <Pill tone={cupoTone}>{!annual.hasPlan ? 'Sin plan' : annual.available === 0 ? 'Cupo agotado' : annual.available <= 30 ? 'Por agotarse' : 'Cupo disponible'}</Pill>
+              </div>
+              <div className="emp-bar-track" style={{ height: 10 }}>
+                <div className="emp-bar-fill" style={{ width: filled && annual.contracted > 0 ? `${Math.min(100, Math.round((annual.assigned / annual.contracted) * 100))}%` : '0%' }} />
+              </div>
+              <div className="flex justify-between text-[12.5px] mt-2" style={{ color: 'var(--ink-500)' }}>
+                <span><b style={{ color: 'var(--ink-900)' }}>{annual.assigned}</b> asignadas</span>
+                <span><b style={{ color: 'var(--ink-900)' }}>{annual.available}</b> disponibles de {annual.contracted}</span>
+              </div>
+              <div className="emp-note mt-3">Para ampliar el cupo, pide más declaraciones a tu ejecutivo de cuenta. Cierre de la anual: {fmtDate(annual.deadline)}.</div>
+            </div>
+
+            <div className="emp-card">
+              <SectionTitle sub={`${annual.presented} de ${annual.registered} registrados ya presentaron`}>Impacto del beneficio</SectionTitle>
+              <div className="flex items-center gap-5">
+                <div className="text-[34px] font-extrabold tracking-tight" style={{ color: 'var(--emp-green)' }}>{annualPct}%</div>
+                <div className="flex-1 flex flex-col gap-2">
+                  {ANNUAL_STATUSES.map((s) => (
+                    <div key={s.value} className="flex items-center justify-between text-[12.5px]">
+                      <span style={{ color: 'var(--ink-700)' }}>{s.label}</span>
+                      <span className="font-bold" style={{ color: 'var(--ink-900)' }}>{annual.byStatus[String(s.value)] ?? 0}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {annual.byArea.length > 0 && (
+              <div className="emp-card lg:col-span-2">
+                <SectionTitle sub="Área y sucursal vienen de la carga masiva o del alta individual">Adopción por área</SectionTitle>
+                <div className="overflow-x-auto">
+                  <table className="emp-table">
+                    <thead><tr><th>Área</th><th>Invitados</th><th>Registrados</th><th>Presentadas</th><th style={{ width: '30%' }}>Adopción</th></tr></thead>
+                    <tbody>
+                      {annual.byArea.map((a) => {
+                        const pct = a.invited > 0 ? Math.round((a.presented / a.invited) * 100) : 0
+                        return (
+                          <tr key={a.area}>
+                            <td className="font-bold" style={{ color: 'var(--ink-900)' }}>{a.area}</td>
+                            <td>{a.invited}</td>
+                            <td>{a.registered}</td>
+                            <td>{a.presented}</td>
+                            <td>
+                              <div className="flex items-center gap-2">
+                                <div className="emp-bar-track flex-1" style={{ height: 8 }}><div className="emp-bar-fill" style={{ width: filled ? `${pct}%` : '0%' }} /></div>
+                                <span className="text-[12px] font-bold w-10 text-right" style={{ color: 'var(--ink-700)' }}>{pct} %</span>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {showContabilizate && (<>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <KpiCard dark label="En seguimiento fiscal" value={summary.personsCount} foot={`${activated} activada${activated === 1 ? '' : 's'} · ${ready} por activar`} icon={<Users size={15} />} />
         <KpiCard label="Personas ligadas" value={summary.linkedUsersCount} foot={summary.hasSso ? 'Entraron desde tu plataforma' : 'Usuarios de tu empresa'} icon={<Zap size={15} />} />
@@ -122,7 +216,10 @@ export function EmpresaResumenScreen({ partnershipId }: { partnershipId?: number
         )}
       </div>
 
+      </>)}
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {showContabilizate && (<>
         {/* Embudo por etapa (paso 6): cuántas personas van en cada paso, de Cargada a Activada. */}
         <div className="emp-card">
           <SectionTitle sub="Cuántas personas han llegado al menos a cada paso">Embudo de incorporación</SectionTitle>
@@ -161,6 +258,8 @@ export function EmpresaResumenScreen({ partnershipId }: { partnershipId?: number
           <FindingRow dot="blue" label={<span>Sin datos aún <span className="font-medium" style={{ color: 'var(--ink-400)' }}>· sin declaraciones evaluables</span></span>} value={semaforo.sinDatos} />
           <FindingRow label={<span>Sin autorización <span className="font-medium" style={{ color: 'var(--ink-400)' }}>· solo ves su etapa</span></span>} value={semaforo.sinAutorizacion} />
         </div>
+
+        </>)}
 
         <div className="emp-card">
           <SectionTitle>Condiciones con Contabilízate</SectionTitle>

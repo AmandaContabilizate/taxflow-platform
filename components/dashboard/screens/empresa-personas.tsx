@@ -1,11 +1,14 @@
 'use client'
 
-import { AlertCircle, FolderOpen, Loader2, Mail, Plug, Search, Send, Upload, UserMinus, UserPlus, Users } from 'lucide-react'
+import { AlertCircle, Bell, FolderOpen, Loader2, Mail, Plug, Search, Send, Upload, UserMinus, UserPlus, Users } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { sendCompanyReminders } from '@/features/empresa/actions/empleados.action'
 import { getCompanyPersons } from '@/features/empresa/actions/getCompanyPersons.action'
 import { deactivateCompanyPerson, inviteCompanyPersons } from '@/features/empresa/actions/managePersons.action'
 import { getCompanyServices } from '@/features/empresa/actions/services.action'
 import {
+  ANNUAL_STATUSES,
+  annualStatusMeta,
   type CompanyPerson,
   type CompanyPersonsPage,
   type CompanyServiceCatalogItem,
@@ -76,6 +79,12 @@ export function EmpresaPersonasScreen({ partnershipId, canInvite, canDeactivate 
   const [stage, setStage] = useState<number | undefined>(undefined)
   const [relationType, setRelationType] = useState<number | undefined>(undefined)
   const [includeInactive, setIncludeInactive] = useState(false)
+  // Producto Empleados (spec-vista-empresarial-empleados §6): área, sucursal y estatus de la anual.
+  const [area, setArea] = useState('')
+  const [branch, setBranch] = useState('')
+  const [annualStatus, setAnnualStatus] = useState<number | undefined>(undefined)
+  const [fiscalYearFilter, setFiscalYearFilter] = useState<number | undefined>(undefined)
+  const currentYear = new Date().getFullYear()
   const [pageNumber, setPageNumber] = useState(1)
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [altaOpen, setAltaOpen] = useState(false)
@@ -89,7 +98,7 @@ export function EmpresaPersonasScreen({ partnershipId, canInvite, canDeactivate 
     setLoading(true)
     setError(null)
     try {
-      const res = await getCompanyPersons({ search, stage, relationType, includeInactive, page: pageNumber, pageSize: PAGE_SIZE, partnershipId })
+      const res = await getCompanyPersons({ search, stage, relationType, includeInactive, page: pageNumber, pageSize: PAGE_SIZE, partnershipId, area: area || undefined, branch: branch || undefined, annualStatus, fiscalYear: fiscalYearFilter })
       if (res.success) setPage(res.value)
       else setError(res.error)
     } catch (e) {
@@ -98,7 +107,7 @@ export function EmpresaPersonasScreen({ partnershipId, canInvite, canDeactivate 
     } finally {
       setLoading(false)
     }
-  }, [search, stage, relationType, includeInactive, pageNumber, partnershipId])
+  }, [search, stage, relationType, includeInactive, pageNumber, partnershipId, area, branch, annualStatus, fiscalYearFilter])
 
   useEffect(() => {
     void load()
@@ -172,12 +181,32 @@ export function EmpresaPersonasScreen({ partnershipId, canInvite, canDeactivate 
     }
   }
 
+  // Producto Empleados: recordatorio de la anual (uno, varios o todos los registrados sin presentar).
+  const remind = async (ids: number[] | null) => {
+    setBusy('remind')
+    setNotice(null)
+    try {
+      const res = await sendCompanyReminders(ids ? { ids } : {}, partnershipId)
+      if (!res.success) return setNotice(res.error.message)
+      const r = res.value
+      setNotice(`Recordatorios enviados: ${r.sent}${r.skipped ? ` · omitidos: ${r.skipped}` : ''}${r.failed ? ` · con error: ${r.failed}` : ''}`)
+      setSelected(new Set())
+    } catch (e) {
+      console.error('[EmpresaPersonasScreen] sendCompanyReminders falló:', e)
+      setNotice('No pudimos enviar los recordatorios.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const stageCounts = page?.stageCounts ?? {}
   const totalActive = Object.values(stageCounts).reduce((a, b) => a + b, 0)
   const pendingInvite = stageCounts['1'] ?? 0
   const totalPages = page ? Math.max(1, Math.ceil(page.total / page.pageSize)) : 1
+  const hasEmpleados = page?.hasEmpleados ?? false
+  const fiscalYear = page?.fiscalYear ?? null
   const columns = [
-    'Nombre', 'RFC', 'Tipo de relación', 'Ciudad', 'Fecha invitación', 'Avance registro',
+    'Nombre', 'RFC', 'Tipo de relación', ...(hasEmpleados ? ['Área · Sucursal', `Declaración ${fiscalYear ?? ''}`.trim()] : []), 'Ciudad', 'Fecha invitación', 'Avance registro',
     'Diagnóstico', 'Opinión', 'CSF', 'Listas riesgo', 'Nivel de riesgo',
     ...(catalog.length > 0 ? ['Servicios'] : []),
     'Última actualización', 'Acciones',
@@ -197,6 +226,26 @@ export function EmpresaPersonasScreen({ partnershipId, canInvite, canDeactivate 
         ))}
       </div>
 
+      {/* Producto Empleados: estatus de la anual del ejercicio; cada chip filtra la tabla. */}
+      {hasEmpleados && (
+        <div className="flex flex-wrap items-center gap-2">
+          <select value={fiscalYearFilter ?? ''} onChange={(e) => { setFiscalYearFilter(e.target.value ? Number(e.target.value) : undefined); setPageNumber(1) }} className="emp-select mr-1" aria-label="Ejercicio de la anual">
+            <option value="">Anual {fiscalYearFilter == null ? fiscalYear : 'vigente'}</option>
+            {[currentYear, currentYear - 1, currentYear - 2].map((y) => <option key={y} value={y}>Anual {y}</option>)}
+          </select>
+          {ANNUAL_STATUSES.map((s) => (
+            <Chip key={s.value} active={annualStatus === s.value} title={s.hint} onClick={() => { setAnnualStatus(annualStatus === s.value ? undefined : s.value); setPageNumber(1) }}>
+              {s.label}
+            </Chip>
+          ))}
+          {canInvite && (
+            <EmpBtn kind="accent" small disabled={busy !== null} onClick={() => { if (window.confirm('Se enviará un recordatorio por correo y en Godín a todos los empleados registrados que aún no presentan. ¿Continuar?')) void remind(null) }}>
+              {busy === 'remind' ? <Loader2 size={15} className="animate-spin" /> : <Bell size={15} />} Recordar a los pendientes
+            </EmpBtn>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="relative flex-1 min-w-[220px] max-w-[340px]">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--ink-400)' }} />
@@ -213,6 +262,18 @@ export function EmpresaPersonasScreen({ partnershipId, canInvite, canDeactivate 
           <option value="">Tipo de relación</option>
           {RELATION_TYPES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
         </select>
+        {hasEmpleados && (page?.areas.length ?? 0) > 0 && (
+          <select value={area} onChange={(e) => { setArea(e.target.value); setPageNumber(1) }} className="emp-select" aria-label="Área">
+            <option value="">Área (todas)</option>
+            {page?.areas.map((a) => <option key={a} value={a}>{a}</option>)}
+          </select>
+        )}
+        {hasEmpleados && (page?.branches.length ?? 0) > 0 && (
+          <select value={branch} onChange={(e) => { setBranch(e.target.value); setPageNumber(1) }} className="emp-select" aria-label="Sucursal">
+            <option value="">Sucursal (todas)</option>
+            {page?.branches.map((b) => <option key={b} value={b}>{b}</option>)}
+          </select>
+        )}
         <label className="flex items-center gap-2 text-[12.5px] font-semibold cursor-pointer select-none" style={{ color: 'var(--ink-500)' }}>
           <input type="checkbox" checked={includeInactive} onChange={(e) => { setIncludeInactive(e.target.checked); setPageNumber(1) }} className="emp-check" />
           Ver bajas
@@ -300,6 +361,8 @@ export function EmpresaPersonasScreen({ partnershipId, canInvite, canDeactivate 
                     onOpen={() => setFileFor(p)}
                     onInvite={canInvite && p.isActive && (!p.hasAccount || p.pendingPassword) ? () => void invite([p.id]) : undefined}
                     onDeactivate={canInvite && canDeactivate && p.isActive ? () => void deactivate(p) : undefined}
+                    showAnnual={hasEmpleados}
+                    onRemind={canInvite && p.isActive && p.annual != null && p.annual.status >= 2 && p.annual.status <= 5 ? () => void remind([p.id]) : undefined}
                     busy={busy}
                     services={catalog.length > 0 ? (
                       <ServiceChips p={p} catalog={catalog} current={servicesOf(p.id)} onPick={(c) => setDrawer({ person: p, service: c })} />
@@ -358,15 +421,19 @@ interface PersonRowProps {
   onOpen: () => void
   onInvite?: () => void
   onDeactivate?: () => void
+  /** Producto Empleados: columnas Área · Sucursal y Declaración {ejercicio}. */
+  showAnnual?: boolean
+  onRemind?: () => void
   busy: string | null
   services: ReactNode
 }
 
-function PersonRow({ p, selectable, checked, onToggle, onOpen, onInvite, onDeactivate, busy, services }: PersonRowProps) {
+function PersonRow({ p, selectable, checked, onToggle, onOpen, onInvite, onDeactivate, showAnnual = false, onRemind, busy, services }: PersonRowProps) {
   const authorized = (bit: number) => ((p.consentScope ?? 0) & bit) === bit
   const pct = registroPct(p.stage)
   const csfAge = daysSince(p.csfDownloadedAt)
   const meta = p.score != null ? scoreMeta(p.score) : null
+  const annualMeta = p.annual ? annualStatusMeta(p.annual.status) : null
 
   return (
     <tr className={`${checked ? 'is-selected' : ''}${p.isActive ? '' : ' is-inactive'}`}>
@@ -381,6 +448,32 @@ function PersonRow({ p, selectable, checked, onToggle, onOpen, onInvite, onDeact
         <span className="emp-mono" style={{ color: 'var(--ink-700)' }}>{maskRfc(p.rfc) ?? p.rfcDeclared ?? '—'}</span>
       </td>
       <td className="whitespace-nowrap" style={{ color: 'var(--ink-700)' }}>{relationLabel(p.relationType)}</td>
+      {showAnnual && (
+        <>
+          <td className="whitespace-nowrap">
+            {p.area || p.branch ? (
+              <>
+                <div style={{ color: 'var(--ink-700)' }}>{p.area ?? '—'}</div>
+                {p.branch && <div className="emp-cell-sub">{p.branch}</div>}
+              </>
+            ) : <Dash />}
+          </td>
+          <td className="whitespace-nowrap">
+            {p.annual && annualMeta ? (
+              <>
+                <Pill tone={annualMeta.tone as PillTone} title={p.annual.step ?? annualMeta.hint}>{p.annual.statusLabel}</Pill>
+                <div className="flex items-center gap-2 mt-1.5">
+                  <div className="emp-bar-track" style={{ width: 56, height: 6 }}>
+                    <div className={`emp-bar-fill${p.annual.progress >= 100 ? ' is-turq' : ''}`} style={{ width: `${p.annual.progress}%` }} />
+                  </div>
+                  <span className="text-[11.5px] font-semibold" style={{ color: 'var(--ink-400)' }}>{p.annual.progress}%</span>
+                </div>
+                {p.annual.step && <div className="emp-cell-sub">{p.annual.step}</div>}
+              </>
+            ) : <Dash />}
+          </td>
+        </>
+      )}
       <td className="whitespace-nowrap">
         {p.city || p.state ? (
           <>
@@ -429,6 +522,11 @@ function PersonRow({ p, selectable, checked, onToggle, onOpen, onInvite, onDeact
           {onInvite && (
             <IconBtn disabled={busy !== null} onClick={onInvite} label={`Invitar a ${p.fullName}`} title={p.pendingPassword ? 'Reenviar liga para definir contraseña' : p.lastInviteAt ? 'Reenviar invitación' : 'Invitar'}>
               {busy === 'invite' ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+            </IconBtn>
+          )}
+          {onRemind && (
+            <IconBtn disabled={busy !== null} onClick={onRemind} label={`Recordar a ${p.fullName}`} title="Recordar su declaración anual">
+              {busy === 'remind' ? <Loader2 size={15} className="animate-spin" /> : <Bell size={15} />}
             </IconBtn>
           )}
           {onDeactivate && (

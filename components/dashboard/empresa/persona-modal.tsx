@@ -32,6 +32,9 @@ export function PersonaModal({ open, partnershipId, onClose, onSaved }: Props) {
   const [externalId, setExternalId] = useState('')
   const [city, setCity] = useState('')
   const [state, setState] = useState('')
+  // Producto Empleados: área y sucursal para filtros y adopción por área.
+  const [area, setArea] = useState('')
+  const [branch, setBranch] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -71,6 +74,8 @@ export function PersonaModal({ open, partnershipId, onClose, onSaved }: Props) {
           externalId: externalId.trim() || null,
           city: city.trim() || null,
           state: state.trim() || null,
+          area: area.trim() || null,
+          branch: branch.trim() || null,
         }],
         partnershipId,
       )
@@ -122,6 +127,12 @@ export function PersonaModal({ open, partnershipId, onClose, onSaved }: Props) {
           </Field>
           <Field label="Estado (opcional)">
             <input value={state} onChange={(e) => setState(e.target.value)} className="w-full px-3 py-2.5 rounded-lg text-[14px] outline-none focus:ring-2" style={inputStyle} disabled={loading} />
+          </Field>
+          <Field label="Área (opcional)">
+            <input value={area} onChange={(e) => setArea(e.target.value)} placeholder="Operaciones, Comercial…" className="w-full px-3 py-2.5 rounded-lg text-[14px] outline-none focus:ring-2" style={inputStyle} disabled={loading} />
+          </Field>
+          <Field label="Sucursal (opcional)">
+            <input value={branch} onChange={(e) => setBranch(e.target.value)} className="w-full px-3 py-2.5 rounded-lg text-[14px] outline-none focus:ring-2" style={inputStyle} disabled={loading} />
           </Field>
         </div>
 

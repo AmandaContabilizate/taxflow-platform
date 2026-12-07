@@ -23,6 +23,10 @@ export async function getCompanyPersons(params: GetCompanyPersonsParams = {}): P
     if (params.relationType) qs.set("relationType", String(params.relationType));
     if (params.includeInactive) qs.set("includeInactive", "true");
     if (params.invitedOnly) qs.set("invitedOnly", "true");
+    if (params.area) qs.set("area", params.area);
+    if (params.branch) qs.set("branch", params.branch);
+    if (params.annualStatus) qs.set("annualStatus", String(params.annualStatus));
+    if (params.fiscalYear) qs.set("fiscalYear", String(params.fiscalYear));
     qs.set("page", String(params.page ?? 1));
     qs.set("pageSize", String(params.pageSize ?? 50));
     if (params.partnershipId) qs.set("partnershipId", String(params.partnershipId));

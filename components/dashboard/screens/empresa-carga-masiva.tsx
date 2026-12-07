@@ -21,6 +21,9 @@ const LAYOUT = [
   { key: 'externalId', label: 'Identificador interno', required: false, sample: 'EMP-0012' },
   { key: 'city', label: 'Ciudad', required: false, sample: 'Monterrey' },
   { key: 'state', label: 'Estado', required: false, sample: 'Nuevo León' },
+  // Producto Empleados (spec-vista-empresarial-empleados §6): filtros y adopción por área.
+  { key: 'area', label: 'Área', required: false, sample: 'Operaciones' },
+  { key: 'branch', label: 'Sucursal', required: false, sample: 'Monterrey Norte' },
 ] as const
 type LayoutKey = (typeof LAYOUT)[number]['key']
 
@@ -50,6 +53,8 @@ function headerKey(h: string): LayoutKey | 'ignore' | null {
   if (n.includes('identificador') || n.includes('id interno') || n === 'id') return 'externalId'
   if (n.includes('ciudad') || n.includes('municipio')) return 'city'
   if (n.includes('estado') || n.includes('entidad')) return 'state'
+  if (n === 'area' || n === 'área' || n.includes('departamento')) return 'area'
+  if (n.includes('sucursal') || n.includes('plaza') || n.includes('sede')) return 'branch'
   if (n.includes('campa')) return 'ignore'
   return null
 }
@@ -167,6 +172,8 @@ function gridToRows(grid: string[][]): { rows: ParsedRow[]; byHeader: boolean } 
         externalId: get(cells, 'externalId').trim() || null,
         city: get(cells, 'city').trim() || null,
         state: get(cells, 'state').trim() || null,
+        area: get(cells, 'area').trim() || null,
+        branch: get(cells, 'branch').trim() || null,
       },
     }
   })
@@ -339,7 +346,7 @@ export function EmpresaCargaMasivaScreen({ partnershipId }: { partnershipId?: nu
             <details className="text-[13px]" style={{ color: 'var(--ink-500)' }}>
               <summary className="cursor-pointer font-bold" style={{ color: 'var(--ink-700)' }}>O pega las filas desde Excel</summary>
               <div className="flex flex-col gap-2 mt-2">
-                <textarea value={pasted} onChange={(e) => setPasted(e.target.value)} rows={6} placeholder="Nombre	Apellidos	Correo	Teléfono	RFC	Tipo de relación	Identificador interno	Ciudad	Estado" className="emp-input w-full font-mono text-[12.5px]" />
+                <textarea value={pasted} onChange={(e) => setPasted(e.target.value)} rows={6} placeholder="Nombre	Apellidos	Correo	Teléfono	RFC	Tipo de relación	Identificador interno	Ciudad	Estado	Área	Sucursal" className="emp-input w-full font-mono text-[12.5px]" />
                 <div><EmpBtn kind="ghost" small onClick={usePasted} disabled={!pasted.trim()}>Usar lo pegado</EmpBtn></div>
               </div>
             </details>

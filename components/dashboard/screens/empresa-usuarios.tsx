@@ -3,9 +3,15 @@
 import { AlertCircle, Loader2, UserCog, UserMinus, UserPlus, UserRoundCheck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { createCompanyUser, getCompanyUsers, setCompanyUserActive, setCompanyUserRole } from '@/features/empresa/actions/companyUsers.action'
+import { hasEmpleadosProduct } from '@/features/empresa/types'
 import type { CompanyRoleOption, CompanyUser, EmpresaError } from '@/features/empresa/types'
+import { useCompanyProduct } from '@/features/empresa/stores/companyProductStore'
+import { ConfiguracionPanel } from '../empresa/configuracion-panel'
 import { Modal } from '../modal'
-import { Badge, Card } from '../ui'
+import { Badge, Card, Tabs } from '../ui'
+
+// Producto Empleados (spec-vista-empresarial-empleados §6): segunda pestaña con invitación y recordatorios.
+const TABS = ['Usuarios', 'Invitación y recordatorios']
 
 const inputStyle = {
   background: 'var(--input)',
@@ -28,6 +34,8 @@ function formatDate(iso: string | null): string {
  * Empresa.AdministrarUsuarios. Las personas en seguimiento NO salen aquí: están en Personas.
  */
 export function EmpresaUsuariosScreen() {
+  const product = useCompanyProduct(true)
+  const [tab, setTab] = useState(0)
   const [users, setUsers] = useState<CompanyUser[]>([])
   const [roles, setRoles] = useState<CompanyRoleOption[]>([])
   const [loading, setLoading] = useState(true)
@@ -92,6 +100,8 @@ export function EmpresaUsuariosScreen() {
 
   return (
     <div className="flex flex-col gap-5 max-w-full">
+      {hasEmpleadosProduct(product) && <Tabs items={TABS} active={tab} onChange={setTab} />}
+      {tab === 1 && hasEmpleadosProduct(product) ? <ConfiguracionPanel /> : (<>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-[13px]" style={{ color: 'var(--ink-500)' }}>
           {loading ? 'Cargando…' : `${users.length} usuario${users.length === 1 ? '' : 's'} con acceso al portal de tu empresa`}
@@ -154,6 +164,7 @@ export function EmpresaUsuariosScreen() {
       )}
 
       {altaOpen && <AltaUsuarioModal roles={roles} onClose={() => setAltaOpen(false)} onSaved={() => void load()} />}
+      </>)}
     </div>
   )
 }

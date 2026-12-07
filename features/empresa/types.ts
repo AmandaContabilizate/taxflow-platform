@@ -25,6 +25,112 @@ export interface CompanySummary {
   /** Embudo: personas activas por etapa (clave = etapa como texto en JSON). */
   stageCounts: Record<string, number>;
   semaforo: CompanySemaforo;
+  /** 1 Contabilízate · 2 Empleados · 3 Ambos. Decide qué opciones del menú se muestran (spec-vista-empresarial-empleados). */
+  product: CompanyProductKind;
+  /** Producto Empleados: cupo, registrados y presentadas del ejercicio. Null sin ese producto. */
+  annual: CompanyAnnualSummary | null;
+}
+
+export type CompanyProductKind = 1 | 2 | 3;
+
+export const hasEmpleadosProduct = (product: CompanyProductKind | null | undefined): boolean => product === 2 || product === 3;
+
+// ───────────── Producto Empleados: declaración anual 605 (spec-vista-empresarial-empleados) ─────────────
+
+export const ANNUAL_STATUSES = [
+  { value: 1, label: 'No ha iniciado', hint: 'Invitados sin cuenta', tone: 'gray' },
+  { value: 2, label: 'Registro incompleto', hint: 'CIEC o CSF pendiente', tone: 'amber' },
+  { value: 3, label: 'Información pendiente', hint: 'Capturando ingresos o deducciones', tone: 'amber' },
+  { value: 4, label: 'En preparación', hint: 'Resultado calculado o con el contador', tone: 'purple' },
+  { value: 5, label: 'Pendiente de autorización', hint: 'Falta que el empleado autorice o pague', tone: 'purple' },
+  { value: 6, label: 'Presentada', hint: 'Anual con acuse', tone: 'green' },
+] as const;
+
+export type AnnualStatusValue = (typeof ANNUAL_STATUSES)[number]['value'];
+
+export function annualStatusMeta(status: number) {
+  return ANNUAL_STATUSES.find((s) => s.value === status) ?? ANNUAL_STATUSES[0];
+}
+
+export interface CompanyPersonAnnual {
+  fiscalYear: number;
+  status: number;
+  statusLabel: string;
+  /** 0–100 */
+  progress: number;
+  step: string | null;
+  lastActivityAt: string | null;
+  assigned: boolean;
+}
+
+export interface CompanyAnnualArea {
+  area: string;
+  invited: number;
+  registered: number;
+  presented: number;
+}
+
+export interface CompanyAnnualSummary {
+  fiscalYear: number;
+  deadline: string;
+  hasPlan: boolean;
+  contracted: number;
+  assigned: number;
+  available: number;
+  invited: number;
+  registered: number;
+  presented: number;
+  inProcess: number;
+  /** Conteo por estatus 1..6 (clave como texto en JSON). */
+  byStatus: Record<string, number>;
+  byArea: CompanyAnnualArea[];
+}
+
+export interface CompanyDeductionCategory {
+  deductionTypeId: number;
+  code: string;
+  name: string;
+  employees: number;
+  amount: number;
+  percent: number;
+}
+
+export interface CompanyDeductionsSummary {
+  fiscalYear: number;
+  participants: number;
+  sufficient: boolean;
+  categories: CompanyDeductionCategory[];
+  topByEmployees: CompanyDeductionCategory | null;
+  topByAmount: CompanyDeductionCategory | null;
+  benefits: { category: string; employees: number; benefit: string }[];
+  list69: { invoices: number; flaggedInvoices: number; percentInvoices: number; employeesAffected: number; employeesRegistered: number };
+}
+
+export interface CompanyPersonDeductions {
+  fiscalYear: number;
+  authorized: boolean;
+  categories: CompanyDeductionCategory[];
+  list69Invoices: number;
+}
+
+export interface CompanyConfiguration {
+  contactEmail: string | null;
+  contactPhone: string | null;
+  inviteSubject: string | null;
+  inviteMessage: string | null;
+  remindD7: boolean;
+  remindD3: boolean;
+  remindD1: boolean;
+  defaultInviteSubject: string;
+  defaultInviteMessage: string;
+}
+
+export interface SendRemindersResult {
+  fiscalYear: number;
+  sent: number;
+  skipped: number;
+  failed: number;
+  rows: PersonRowResult[];
 }
 
 export interface CompanySemaforo {
@@ -143,6 +249,11 @@ export interface CompanyPerson {
   externalId: string | null;
   city: string | null;
   state: string | null;
+  /** Producto Empleados: área y sucursal. */
+  area: string | null;
+  branch: string | null;
+  /** Producto Empleados: estatus de la anual del ejercicio; null cuando la empresa no tiene ese producto. */
+  annual: CompanyPersonAnnual | null;
   stage: number;
   stageUpdatedAt: string;
   hasAccount: boolean;
@@ -177,6 +288,11 @@ export interface CompanyPersonsPage {
   pageSize: number;
   /** Personas activas por etapa, sin filtros (clave = etapa como texto en JSON). */
   stageCounts: Record<string, number>;
+  /** Producto Empleados: true cuando la empresa lo tiene; entonces viene `annual` por fila y los filtros de abajo. */
+  hasEmpleados: boolean;
+  fiscalYear: number | null;
+  areas: string[];
+  branches: string[];
 }
 
 export interface GetCompanyPersonsParams {
@@ -190,6 +306,11 @@ export interface GetCompanyPersonsParams {
   invitedOnly?: boolean;
   /** Solo internos con vista de empresa. */
   partnershipId?: number;
+  /** Producto Empleados. */
+  area?: string;
+  branch?: string;
+  annualStatus?: number;
+  fiscalYear?: number;
 }
 
 export interface CompanyPersonInput {
@@ -201,6 +322,9 @@ export interface CompanyPersonInput {
   externalId?: string | null;
   city?: string | null;
   state?: string | null;
+  /** Producto Empleados: área y sucursal (filtros y adopción por área). */
+  area?: string | null;
+  branch?: string | null;
 }
 
 export interface PersonRowResult {
