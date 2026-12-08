@@ -73,7 +73,8 @@ try {
     # prueba con uno de release (deploy-zip-az-prod.ps1 solo toma los que no la traen).
     $BranchSuffix = if ($Branch -and $Branch -notin @("main", "master", "HEAD")) { "-" + ($Branch -replace '[\\/:*?"<>|]', '-') } else { "" }
     $OutputZip  = Join-Path $OutputDir "taxflow-platform-$Timestamp$BranchSuffix.zip"
-    $Dirty = (git status --porcelain | Out-String).Trim()
+    # next-env.d.ts lo regenera Next en cada build/dev (cambia la ruta de types), asi que no cuenta como sucio.
+    $Dirty = (git status --porcelain -- . ":!next-env.d.ts" | Out-String).Trim()
     if ($Dirty) {
         throw "Working tree sucio. Commit o stash antes de publicar:`n$Dirty"
     }
