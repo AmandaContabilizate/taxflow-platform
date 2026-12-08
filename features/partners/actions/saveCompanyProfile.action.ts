@@ -3,7 +3,7 @@
 import { ApiError, fetchPost, fetchPut } from "@/lib/api";
 import { API_ROUTES } from "@/lib/api/apiRoutes";
 import { type Result, err, ok } from "@/lib/common";
-import type { CompanyPriceInput, PartnersError, SaveCompanyAnnualPlanInput, SaveCompanyProfileInput } from "../types";
+import type { CompanyPriceInput, PartnersError, SaveCompanyAnnualPlanInput, SaveCompanyAnnualPlanResult, SaveCompanyProfileInput } from "../types";
 
 function detailOf(e: ApiError): string {
   return typeof e.body === "object" && e.body !== null && "detail" in e.body
@@ -25,11 +25,11 @@ export async function saveCompanyProfile(input: SaveCompanyProfileInput): Promis
 }
 
 /** Producto Empleados: contrata o amplía el cupo anual de un ejercicio (POST empresas/{id}/plan-anual). */
-export async function saveCompanyAnnualPlan(input: SaveCompanyAnnualPlanInput): Promise<Result<true, PartnersError>> {
+export async function saveCompanyAnnualPlan(input: SaveCompanyAnnualPlanInput): Promise<Result<SaveCompanyAnnualPlanResult, PartnersError>> {
   try {
     const { partnershipId, ...body } = input;
-    await fetchPost<unknown>(API_ROUTES.EMPRESAS.PLAN_ANUAL(partnershipId), body, "empresas");
-    return ok(true);
+    const res = await fetchPost<{ billingNote?: string | null; statement?: SaveCompanyAnnualPlanResult["statement"] }>(API_ROUTES.EMPRESAS.PLAN_ANUAL(partnershipId), body, "empresas");
+    return ok({ billingNote: res?.billingNote ?? null, statement: res?.statement ?? null });
   } catch (e) {
     if (e instanceof ApiError) return err({ statusCode: e.status, message: detailOf(e) });
     console.error("[saveCompanyAnnualPlan] Error:", e);
@@ -42,9 +42,10 @@ export async function saveCompanyPrices(
   partnershipId: number,
   prices: CompanyPriceInput[],
   discountPercent: number | null = null,
+  excludedPlanIds: number[] = [],
 ): Promise<Result<true, PartnersError>> {
   try {
-    await fetchPut<unknown>(API_ROUTES.EMPRESAS.PRECIOS(partnershipId), { prices, discountPercent }, "empresas");
+    await fetchPut<unknown>(API_ROUTES.EMPRESAS.PRECIOS(partnershipId), { prices, discountPercent, excludedPlanIds }, "empresas");
     return ok(true);
   } catch (e) {
     if (e instanceof ApiError) return err({ statusCode: e.status, message: detailOf(e) });

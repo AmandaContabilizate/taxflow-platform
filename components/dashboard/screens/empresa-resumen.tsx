@@ -142,7 +142,7 @@ export function EmpresaResumenScreen({ partnershipId }: { partnershipId?: number
             <div className="emp-card">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <SectionTitle sub="Una declaración anual por empleado. Cada empleado invitado consume una.">Plan contratado · ejercicio {annual.fiscalYear}</SectionTitle>
-                <Pill tone={cupoTone}>{!annual.hasPlan ? 'Sin plan' : annual.available === 0 ? 'Cupo agotado' : annual.available <= 30 ? 'Por agotarse' : 'Cupo disponible'}</Pill>
+                <Pill tone={cupoTone}>{!annual.hasPlan ? 'Sin plan' : annual.available === 0 ? (annual.salesMode === 3 ? 'Cupo agotado · siguen con cupón' : 'Cupo agotado') : annual.available <= 30 ? 'Por agotarse' : 'Cupo disponible'}</Pill>
               </div>
               <div className="emp-bar-track" style={{ height: 10 }}>
                 <div className="emp-bar-fill" style={{ width: filled && annual.contracted > 0 ? `${Math.min(100, Math.round((annual.assigned / annual.contracted) * 100))}%` : '0%' }} />
@@ -151,6 +151,17 @@ export function EmpresaResumenScreen({ partnershipId }: { partnershipId?: number
                 <span><b style={{ color: 'var(--ink-900)' }}>{annual.assigned}</b> asignadas</span>
                 <span><b style={{ color: 'var(--ink-900)' }}>{annual.available}</b> disponibles de {annual.contracted}</span>
               </div>
+              {annual.salesMode !== 1 && (
+                <div className="text-[12.5px] mt-2" style={{ color: 'var(--ink-500)' }}>
+                  Modalidad {annual.salesMode === 2 ? 'Cupón' : 'Mixta'}: <b style={{ color: 'var(--ink-900)' }}>{annual.withCoupon}</b> {annual.withCoupon === 1 ? 'persona compra' : 'personas compran'} su anual con el descuento de la empresa
+                  {annual.ownPlan > 0 ? ` · ${annual.ownPlan} con plan propio` : ''}.
+                </div>
+              )}
+              {annual.salesMode === 1 && annual.ownPlan > 0 && (
+                <div className="text-[12.5px] mt-2" style={{ color: 'var(--ink-500)' }}>
+                  <b style={{ color: 'var(--ink-900)' }}>{annual.ownPlan}</b> {annual.ownPlan === 1 ? 'lugar regresó' : 'lugares regresaron'} al cupo porque el empleado compró su propia anual.
+                </div>
+              )}
               <div className="emp-note mt-3">Para ampliar el cupo, pide más declaraciones a tu ejecutivo de cuenta. Cierre de la anual: {fmtDate(annual.deadline)}.</div>
             </div>
 

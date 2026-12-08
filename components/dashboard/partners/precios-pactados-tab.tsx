@@ -55,6 +55,15 @@ export function PreciosPactadosTab({ profile, onSaved }: { profile: CompanyProfi
       validTo: p.validTo?.slice(0, 10) ?? '',
     })),
   )
+  // Planes sin descuento (decisión 2026-12-08): el porcentaje no les aplica; cobran lista salvo precio fijo.
+  const [excluded, setExcluded] = useState<Set<number>>(() => new Set(profile.excludedPlanIds ?? []))
+  const toggleExcluded = (planId: number) =>
+    setExcluded((prev) => {
+      const next = new Set(prev)
+      if (next.has(planId)) next.delete(planId)
+      else next.add(planId)
+      return next
+    })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
@@ -89,7 +98,7 @@ export function PreciosPactadosTab({ profile, onSaved }: { profile: CompanyProfi
       validFrom: r.validFrom,
       validTo: r.validTo || null,
     }))
-    const res = await saveCompanyPrices(profile.partnershipId, prices, pctNum > 0 ? pctNum : null)
+    const res = await saveCompanyPrices(profile.partnershipId, prices, pctNum > 0 ? pctNum : null, Array.from(excluded))
     setSaving(false)
     if (!res.success) {
       setError(res.error.message)
@@ -107,6 +116,7 @@ export function PreciosPactadosTab({ profile, onSaved }: { profile: CompanyProfi
     )
 
   const plans = [...profile.planOptions].sort((a, b) => a.name.localeCompare(b.name))
+  const allApplied = plans.every((p) => !excluded.has(p.id))
 
   return (
     <div className="flex flex-col gap-4">
@@ -180,12 +190,25 @@ export function PreciosPactadosTab({ profile, onSaved }: { profile: CompanyProfi
           <div className="text-[12px]" style={{ color: 'var(--ink-500)' }}>
             {pctNum > 0 ? `${pctNum}% sobre lista` : 'Precio de lista'}
             {overrideByPlan.size > 0 ? ` · ${overrideByPlan.size} ${overrideByPlan.size === 1 ? 'precio fijo' : 'precios fijos'}` : ''}
+            {excluded.size > 0 ? ` · ${excluded.size} sin descuento` : ''}
           </div>
         </div>
         <div className="max-h-[260px] overflow-auto">
           <table className="w-full text-[13px]">
             <thead className="sticky top-0" style={{ background: 'var(--card)' }}>
               <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                <th className="px-4 py-2 text-center font-bold whitespace-nowrap" style={{ color: 'var(--ink-500)' }}>
+                  Aplica
+                  <button
+                    type="button"
+                    onClick={() => setExcluded(allApplied ? new Set(plans.map((p) => p.id)) : new Set())}
+                    className="ml-1.5 text-[11px] font-bold underline underline-offset-2 hover:opacity-80"
+                    style={{ color: 'var(--brand-700)' }}
+                    title={allApplied ? 'Quitar el descuento a todos los planes' : 'Aplicar el descuento a todos los planes'}
+                  >
+                    {allApplied ? 'ninguno' : 'todos'}
+                  </button>
+                </th>
                 <th className="px-4 py-2 text-left font-bold" style={{ color: 'var(--ink-500)' }}>Plan</th>
                 <th className="px-4 py-2 text-right font-bold whitespace-nowrap" style={{ color: 'var(--ink-500)' }}>Lista</th>
                 <th className="px-4 py-2 text-right font-bold whitespace-nowrap" style={{ color: 'var(--ink-500)' }}>Empresa</th>
@@ -195,10 +218,14 @@ export function PreciosPactadosTab({ profile, onSaved }: { profile: CompanyProfi
             <tbody>
               {plans.map((p) => {
                 const fixed = overrideByPlan.get(p.id)
-                const price = fixed != null ? fixed : pctNum > 0 ? applyPct(p.listPrice, pctNum) : p.listPrice
+                const isExcluded = excluded.has(p.id)
+                const price = fixed != null ? fixed : pctNum > 0 && !isExcluded ? applyPct(p.listPrice, pctNum) : p.listPrice
                 const changed = price !== p.listPrice
                 return (
                   <tr key={p.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                    <td className="px-4 py-2 text-center">
+                      <input type="checkbox" checked={!isExcluded} onChange={() => toggleExcluded(p.id)} aria-label={`Aplicar descuento a ${p.name}`} className="w-4 h-4 cursor-pointer accent-[var(--brand-600)]" />
+                    </td>
                     <td className="px-4 py-2">
                       <div className="font-semibold" style={{ color: 'var(--ink-900)' }}>{p.name}</div>
                       <div className="text-[11.5px]" style={{ color: 'var(--ink-400)' }}>{PERIOD_LABEL[p.billingPeriod?.toLowerCase()] ?? p.billingPeriod}</div>
@@ -210,7 +237,7 @@ export function PreciosPactadosTab({ profile, onSaved }: { profile: CompanyProfi
                       {mxn(price)}
                     </td>
                     <td className="px-4 py-2">
-                      {fixed != null ? <Badge kind="amber">Precio fijo</Badge> : pctNum > 0 ? <Badge kind="brand">{pctNum}% desc.</Badge> : <Badge>Lista</Badge>}
+                      {fixed != null ? <Badge kind="amber">Precio fijo</Badge> : isExcluded ? <Badge>Sin descuento</Badge> : pctNum > 0 ? <Badge kind="brand">{pctNum}% desc.</Badge> : <Badge>Lista</Badge>}
                     </td>
                   </tr>
                 )

@@ -6,7 +6,7 @@ import { getDiscountCodeLookups } from '@/features/discountCodes/actions/getDisc
 import { createCompanyAdmin } from '@/features/partners/actions/createCompanyAdmin.action'
 import { getCompanyProfile } from '@/features/partners/actions/getCompanyProfile.action'
 import { saveCompanyAnnualPlan, saveCompanyPrices, saveCompanyProfile } from '@/features/partners/actions/saveCompanyProfile.action'
-import { COMPANY_PRODUCT_LABEL, type CompanyBillingMode, type CompanyPriceInput, type CompanyProduct, type CompanyProfile, type Partner } from '@/features/partners/types'
+import { COMPANY_PRODUCT_LABEL, COMPANY_SALES_MODE_LABEL, type CompanyBillingMode, type CompanyEmployeeSalesMode, type CompanyPriceInput, type CompanyProduct, type CompanyProfile, type Partner } from '@/features/partners/types'
 import { getRolesList } from '@/features/roles/actions/getRolesList.action'
 import { MONO } from '../constants'
 import { Modal } from '../modal'
@@ -131,6 +131,8 @@ function DatosTab({ profile, onSaved }: { profile: CompanyProfile; onSaved: () =
   const [isActive, setIsActive] = useState(profile.isActive)
   // Producto (spec-vista-empresarial-empleados §1): decide qué opciones del portal Mi empresa ve la empresa.
   const [product, setProduct] = useState<CompanyProduct>(profile.product ?? 1)
+  // Modalidad de venta a empleados (decisión 2026-12-08): por empresa, no por persona.
+  const [employeeSalesMode, setEmployeeSalesMode] = useState<CompanyEmployeeSalesMode>(profile.employeeSalesMode ?? 1)
   const [executives, setExecutives] = useState<{ userId: string; name: string }[]>([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -167,6 +169,7 @@ function DatosTab({ profile, onSaved }: { profile: CompanyProfile; onSaved: () =
       hasSso,
       isActive,
       product,
+      employeeSalesMode,
       })
     } catch (e) {
       // Acción de servidor sin respuesta (cliente viejo tras recompilar, etc.): no dejar el botón girando.
@@ -217,6 +220,15 @@ function DatosTab({ profile, onSaved }: { profile: CompanyProfile; onSaved: () =
             ))}
           </select>
         </Campo>
+        {product !== 1 && (
+          <Campo label="Modalidad de venta a empleados" ayuda="Empresa paga: cada invitado consume cupo. Cupón: no hay cupo, el empleado compra con el % de Precios pactados (lo absorbe Contabilízate). Mixta: cupo mientras haya y después cupón.">
+            <select value={employeeSalesMode} onChange={(e) => setEmployeeSalesMode(Number(e.target.value) as CompanyEmployeeSalesMode)} className="w-full px-3 py-2.5 rounded-lg text-[14px] outline-none cursor-pointer" style={inputStyle}>
+              {([1, 2, 3] as CompanyEmployeeSalesMode[]).map((m) => (
+                <option key={m} value={m}>{COMPANY_SALES_MODE_LABEL[m]}</option>
+              ))}
+            </select>
+          </Campo>
+        )}
         <Campo label="Ejecutivo de cuenta" ayuda="Recibe los resúmenes de lotes y avisos del estado de cuenta.">
           <select value={executiveUserId} onChange={(e) => setExecutiveUserId(e.target.value)} className="w-full px-3 py-2.5 rounded-lg text-[14px] outline-none cursor-pointer" style={inputStyle}>
             <option value="">Sin ejecutivo de cuenta</option>
@@ -376,6 +388,7 @@ function PlanAnualTab({ profile, onSaved }: { profile: CompanyProfile; onSaved: 
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+  const [billingNote, setBillingNote] = useState<string | null>(null)
 
   const sinProducto = profile.product === 1
   const existing = profile.annualPlans.find((p) => String(p.fiscalYear) === fiscalYear)
@@ -399,6 +412,7 @@ function PlanAnualTab({ profile, onSaved }: { profile: CompanyProfile; onSaved: 
       return
     }
     setSaved(true)
+    setBillingNote(res.value.billingNote)
     setContracted('')
     onSaved()
   }
@@ -408,7 +422,7 @@ function PlanAnualTab({ profile, onSaved }: { profile: CompanyProfile; onSaved: 
       {sinProducto && <Aviso tipo="info">Esta empresa tiene el producto Contabilízate. Para contratar declaraciones anuales cambia el producto a Empleados o Ambos en "Datos de la empresa".</Aviso>}
       {!profile.hasProfile && <Aviso tipo="info">Primero guarda el perfil de la empresa.</Aviso>}
       {error && <Aviso tipo="error">{error}</Aviso>}
-      {saved && <Aviso tipo="ok">Plan anual guardado.</Aviso>}
+      {saved && <Aviso tipo="ok">Plan anual guardado.{billingNote ? ` ${billingNote}` : ''}</Aviso>}
 
       <div className="text-[12.5px]" style={{ color: 'var(--ink-500)' }}>
         Una declaración anual por empleado y ejercicio. Cada empleado invitado consume una del cupo; el cupo de un ejercicio nunca baja de lo ya asignado.
@@ -452,7 +466,7 @@ function PlanAnualTab({ profile, onSaved }: { profile: CompanyProfile; onSaved: 
         <Campo label="Declaraciones contratadas" ayuda={existing ? `Mínimo ${existing.assigned} (ya asignadas).` : undefined}>
           <input type="number" min={1} value={contracted} onChange={(e) => setContracted(e.target.value)} placeholder={existing ? String(existing.declarationsContracted) : '300'} className="w-full px-3 py-2.5 rounded-lg text-[14px] outline-none" style={inputStyle} />
         </Campo>
-        <Campo label="Precio por declaración (MXN)" ayuda="Vacío = precio de lista del plan Godín.">
+        <Campo label="Precio por declaración (MXN)" ayuda="Con precio, al guardar se emite el estado de cuenta por las declaraciones nuevas (Stripe manda la factura; por transferencia Finanzas marca el pago). Vacío = sin cobro en el sistema.">
           <input type="number" min={0} step="0.01" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} className="w-full px-3 py-2.5 rounded-lg text-[14px] outline-none" style={inputStyle} />
         </Campo>
         <Campo label="Vigencia" ayuda="Opcional.">

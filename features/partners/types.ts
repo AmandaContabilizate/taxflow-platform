@@ -65,6 +65,21 @@ export const COMPANY_PRODUCT_LABEL: Record<CompanyProduct, string> = {
   3: 'Ambos',
 };
 
+/** Modalidad de venta a empleados (producto Empleados; spec-godin-empresarial-modalidades-de-venta §5). */
+export type CompanyEmployeeSalesMode = 1 | 2 | 3;
+
+export const COMPANY_SALES_MODE_LABEL: Record<CompanyEmployeeSalesMode, string> = {
+  1: 'Empresa paga (cupo anual)',
+  2: 'Cupón: el empleado paga con descuento',
+  3: 'Mixta: cupo mientras haya, después cupón',
+};
+
+/** Respuesta de POST empresas/{id}/plan-anual: el cobro único del cupo, si se emitió. */
+export interface SaveCompanyAnnualPlanResult {
+  billingNote: string | null;
+  statement: { id: number; period: string; total: number; status: number; stripeInvoiceId: string | null } | null;
+}
+
 /** Cupo de declaraciones anuales contratadas por ejercicio (producto Empleados). */
 export interface CompanyAnnualPlan {
   id: number;
@@ -109,10 +124,14 @@ export interface CompanyProfile {
   hasSso: boolean;
   isActive: boolean;
   product: CompanyProduct;
+  /** 1 Empresa paga · 2 Cupón · 3 Mixta. Solo aplica con producto Empleados o Ambos. */
+  employeeSalesMode: CompanyEmployeeSalesMode;
   /** Descuento sobre lista (0–100) para planes sin precio pactado; null = sin descuento. */
   discountPercent: number | null;
   linkedUsersCount: number;
   prices: CompanyPrice[];
+  /** Planes a los que no se aplica el porcentaje: cobran lista salvo precio fijo. */
+  excludedPlanIds: number[];
   admins: CompanyAdmin[];
   planOptions: CompanyPlanOption[];
   annualPlans: CompanyAnnualPlan[];
@@ -133,6 +152,8 @@ export interface SaveCompanyProfileInput {
   hasSso: boolean;
   isActive: boolean;
   product: CompanyProduct;
+  /** 1 Empresa paga · 2 Cupón · 3 Mixta. Solo aplica con producto Empleados o Ambos. */
+  employeeSalesMode: CompanyEmployeeSalesMode;
 }
 
 export interface CompanyPriceInput {
