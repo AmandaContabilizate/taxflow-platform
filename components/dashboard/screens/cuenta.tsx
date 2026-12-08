@@ -19,6 +19,7 @@ import { EmailChangeForm, partnerBlockedText } from '../cuenta/email-change-form
 import { RoleSwitcher } from '../roles/role-switcher';
 import { useMyRoles } from '@/features/roles/hooks/useMyRoles';
 import { MisEmpresasSection } from '../empresa/mis-empresas';
+import { MiEmpresaCard } from '../empresa/mi-empresa-card';
 import { DISPLAY, MONO } from '../constants';
 import type { GoFn } from '../types';
 import { Btn, Card, CiecUpdateModal, Divider } from '../ui';
@@ -47,6 +48,8 @@ interface Props {
   isClient?: boolean;
   /** Dar de baja su propia contabilidad: solo roles cliente (el staff da de baja a otros desde el backoffice). */
   canSelfDeactivate?: boolean;
+  /** Administrador de empresa con Empresa.VerFacturacion: tarjeta "Mi empresa" (usuarios, cupo y último estado de cuenta). */
+  showCompanyCard?: boolean;
   go: GoFn;
   onLogout: () => void;
   signingOut: boolean;
@@ -76,7 +79,7 @@ function ciecEstadoTexto(
   return { titulo: 'Sin CIEC capturada', detalle: 'Conecta tu SAT para activar tu información fiscal' };
 }
 
-export function CuentaScreen({ fullName, email, rfc, role, initials, phoneNumber, emailChangeBlockedBy = null, isClient = true, canSelfDeactivate = false, go, onLogout, signingOut }: Props) {
+export function CuentaScreen({ fullName, email, rfc, role, initials, phoneNumber, emailChangeBlockedBy = null, isClient = true, canSelfDeactivate = false, showCompanyCard = false, go, onLogout, signingOut }: Props) {
   const router = useRouter();
   const myRoles = useMyRoles();
   const { theme, setTheme } = useTheme();
@@ -323,6 +326,8 @@ export function CuentaScreen({ fullName, email, rfc, role, initials, phoneNumber
         )}
         {/* Perfil Empresa (spec §5.3): empresas que lo vincularon y qué les autoriza ver. Vacío = no se pinta. */}
         {isClient && <MisEmpresasSection />}
+        {/* Administrador de empresa: Facturación salió del menú lateral (2026-12-08) y vive aquí. */}
+        {!isClient && showCompanyCard && <MiEmpresaCard go={go} />}
         {isClient && (
         <Section title='Gestión'>
           <Card>

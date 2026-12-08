@@ -396,6 +396,7 @@ function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, o
         signingOut={signingOut}
         role={null}
         isClient={isGuest}
+        showCompanyCard={permissions.includes('Empresa.VerFacturacion')}
         // Autobaja solo para roles cliente (Guest y Employee, igual que Jwt:Session:ClientRoles del
         // back). Employee se revisa crudo: normalizeRole lo manda a 'administrator'.
         canSelfDeactivate={isGuest || (role ?? '').trim().toLowerCase() === 'employee'}
@@ -439,7 +440,7 @@ function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, o
       return <EmpresaDiagnosticoScreen />;
     }
     if (screen === 'empresa-facturacion') {
-      return <EmpresaFacturacionScreen />;
+      return <EmpresaFacturacionScreen go={go} />;
     }
     if (screen === 'empresa-usuarios') {
       return <EmpresaUsuariosScreen />;

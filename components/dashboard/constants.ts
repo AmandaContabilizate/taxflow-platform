@@ -415,6 +415,8 @@ const EMPRESA_FACTURACION_ITEM: NavDef = {
   label: 'Facturación',
   Icon: Receipt,
   hint: 'Estados de cuenta y pagos',
+  // Decisión 2026-12-08: fuera del menú lateral; se abre desde la tarjeta "Mi empresa" de Mi cuenta.
+  sidebarHidden: true,
 }
 const EMPRESA_USUARIOS_ITEM: NavDef = {
   id: 'empresa-usuarios',
@@ -815,12 +817,12 @@ export function roleNavSections(roleKey: RoleKey, permissions: string[] = [], co
     // más el portal "Mi empresa" que le den sus claims Empresa.*.
     const fixed = new Set(ROLE_NAV['external-provider'].map((i) => i.id))
     return MASTER_NAV_SECTIONS
-      .map((s) => ({ ...s, items: s.items.filter((i) => (fixed.has(i.id) || byClaims(i.id)) && byProduct(i.id)).map(relabel) }))
+      .map((s) => ({ ...s, items: s.items.filter((i) => !i.sidebarHidden && (fixed.has(i.id) || byClaims(i.id)) && byProduct(i.id)).map(relabel) }))
       .filter((s) => s.items.length > 0)
   }
   const visible = (id: string) => id === 'home' || id === 'centro-notificaciones' || byClaims(id)
   return MASTER_NAV_SECTIONS
-    .map((s) => ({ ...s, items: s.items.filter((i) => visible(i.id) && byProduct(i.id)).map(relabel) }))
+    .map((s) => ({ ...s, items: s.items.filter((i) => !i.sidebarHidden && visible(i.id) && byProduct(i.id)).map(relabel) }))
     .filter((s) => s.items.length > 0)
 }
 
