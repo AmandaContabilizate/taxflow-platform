@@ -74,6 +74,9 @@ export function Sidebar({
   const isClient = roleKey === 'guest'
   // Producto Empleados: el perfil de la empresa decide qué opciones de MI EMPRESA se ven (solo usuarios con claims Empresa.*).
   const companyProduct = useCompanyProduct(roleKey === 'external-provider' || roleKey === 'empresa' || hasCompanyClaims(permissions))
+  const isCompanyPortal = roleKey === 'external-provider' || roleKey === 'empresa'
+  // Godín empresarial (producto Empleados): el portal lleva la marca Godín, como su landing (decisión de Amanda 2026-12-09).
+  const isGodin = isCompanyPortal && companyProduct === 2
   // Diseño único: el menú se deriva de los PERMISOS del token (MODULE_CLAIMS);
   // guest y proveedor externo usan su nav fijo. Colapsado (solo íconos) va plano.
   const groupedNav = roleNavSections(roleKey, permissions, companyProduct)
@@ -101,8 +104,8 @@ export function Sidebar({
 
       <aside
         // Portal "Mi empresa": barra azul marino para distinguir la sesión de empresa del backoffice
-        // (tema en globals.css: aside[data-portal="empresa"]).
-        data-portal={roleKey === 'external-provider' || roleKey === 'empresa' ? 'empresa' : undefined}
+        // (tema en globals.css: aside[data-portal="empresa"]); Godín empresarial lleva su propia paleta ("godin").
+        data-portal={isCompanyPortal ? (isGodin ? 'godin' : 'empresa') : undefined}
         className={`fixed lg:sticky top-0 left-0 h-screen shrink-0 z-[80] flex flex-col py-5 transition-all duration-300 lg:translate-x-0 ${collapsed ? 'w-[80px] px-2' : 'w-[260px] px-4'} ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
         style={{
           background: 'var(--sidebar)',
@@ -115,21 +118,34 @@ export function Sidebar({
           style={{ borderBottom: '1px solid var(--sidebar-border)' }}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="relative flex-shrink-0">
-              <Image
-                src="/logo.png"
-                alt="Contabilízate"
-                width={36}
-                height={36}
-                priority
-                className="w-9 h-9 flex-shrink-0 select-none"
-              />
-              <LogoOrnament />
-            </span>
-            {!collapsed && (
-              <span className="text-[18px] font-extrabold tracking-tight truncate" style={{ ...DISPLAY, color: 'var(--ink-900)' }}>
-                contabilízate
+            {isGodin ? (
+              // Marca Godín (public/godin, tomada del landing): colapsado solo el C·z verde; abierto el logotipo en blanco.
+              <span className="relative flex-shrink-0 flex items-center h-9">
+                {collapsed ? (
+                  <Image src="/godin/isotipo.png" alt="Godín" width={195} height={195} priority className="w-9 h-9 select-none" />
+                ) : (
+                  <Image src="/godin/logo-blanco.png" alt="Godín" width={460} height={195} priority className="h-9 w-auto select-none" />
+                )}
               </span>
+            ) : (
+              <>
+                <span className="relative flex-shrink-0">
+                  <Image
+                    src="/logo.png"
+                    alt="Contabilízate"
+                    width={36}
+                    height={36}
+                    priority
+                    className="w-9 h-9 flex-shrink-0 select-none"
+                  />
+                  <LogoOrnament />
+                </span>
+                {!collapsed && (
+                  <span className="text-[18px] font-extrabold tracking-tight truncate" style={{ ...DISPLAY, color: 'var(--ink-900)' }}>
+                    contabilízate
+                  </span>
+                )}
+              </>
             )}
           </div>
         </div>
