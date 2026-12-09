@@ -54,11 +54,12 @@ export interface TaxpayerGroupsQuery extends TaxpayerListQuery {
   /** Solo gerencia (claim AssignAccountant); el back lo ignora en silencio si no aplica. */
   accountantUserId?: string
   /**
-   * Descargas SAT listas del periodo (solo periodos mensuales): `invoices` = facturas emitidas y
-   * recibidas completas, `all` = además retenciones. Entra el contribuyente con AL MENOS UNA
+   * Descargas SAT del periodo (solo periodos mensuales): `invoices-partial` = facturas emitidas y
+   * recibidas ya cubren el mes completo (aunque falte la cola 1-6 del mes siguiente), `all` = las
+   * cuatro descargas (facturas y retenciones) completas. Entra el contribuyente con AL MENOS UNA
    * declaración que cumpla. Solo lo acepta declaration-taxpayers (no regularization-taxpayers).
    */
-  downloads?: "invoices" | "all"
+  downloads?: "invoices-partial" | "all"
 }
 
 export interface TaxpayerPurchasesQuery extends TaxpayerListQuery {
