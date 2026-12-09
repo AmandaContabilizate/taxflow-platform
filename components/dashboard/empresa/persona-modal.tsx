@@ -81,6 +81,7 @@ export function PersonaModal({ open, partnershipId, onClose, onSaved }: Props) {
       )
       if (!res.success) return setError(res.error.message)
       const row = res.value.rows[0]
+      if (res.value.blockedByOverdue) return setError('Tu empresa tiene un estado de cuenta vencido. Al pagarlo podrás invitar de nuevo.')
       if (row && (row.status === 'error' || row.status === 'omitida')) return setError(row.message ?? 'No se pudo registrar.')
       onSaved(res.value)
       onClose()

@@ -77,6 +77,12 @@ export interface CompanyAnnualSummary {
   contracted: number;
   assigned: number;
   available: number;
+  /** Modalidad de venta a empleados: 1 Empresa paga · 2 Cupón · 3 Mixta. */
+  salesMode: 1 | 2 | 3;
+  /** Personas activas sin asignación del ejercicio: compran con el descuento de la empresa. */
+  withCoupon: number;
+  /** Asignaciones que regresaron al cupo porque el empleado compró su propia anual. */
+  ownPlan: number;
   invited: number;
   registered: number;
   presented: number;
@@ -341,6 +347,8 @@ export interface AddPersonsResult {
   linkedExisting: number;
   skipped: number;
   failed: number;
+  /** true cuando no se cargó nadie: la empresa tiene un estado de cuenta vencido. */
+  blockedByOverdue?: boolean;
   rows: PersonRowResult[];
 }
 
@@ -526,9 +534,18 @@ export interface CompanyStatementRow {
   isRenewal: boolean;
 }
 
+export interface CompanyStatementLine {
+  id: number;
+  lineType: number;
+  description: string;
+  amount: number;
+}
+
 export interface CompanyStatementDetail {
   statement: CompanyStatement;
   rows: CompanyStatementRow[];
+  /** Líneas sin activación (hoy: plan anual de Godín empresarial). */
+  lines?: CompanyStatementLine[];
 }
 
 export interface CloseStatementsResult {

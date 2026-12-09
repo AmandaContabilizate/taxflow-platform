@@ -111,6 +111,8 @@ export interface NavDef {
   hint: string
   /** Pill destacado junto al label (ej. "Nuevo" para features recién lanzadas). */
   badge?: string
+  /** Se oculta del menú lateral pero sigue en MASTER_NAV_SECTIONS (editor de roles y ruteo). Ej. Facturación de empresa, que vive en Mi cuenta. */
+  sidebarHidden?: boolean
 }
 
 export interface NavSection {

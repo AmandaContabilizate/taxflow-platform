@@ -29,6 +29,9 @@ function formatDate(iso: string | null, withTime = false): string {
 }
 
 function periodLabel(period: string): string {
+  // Cobro único del cupo de Godín empresarial: "{ejercicio}-ANUAL" y "-ANUAL-n" para ampliaciones.
+  const anual = /^(\d{4})-ANUAL(?:-(\d+))?$/.exec(period)
+  if (anual) return `Plan anual ${anual[1]}${anual[2] ? ` · ampliación ${anual[2]}` : ''}`
   const [y, m] = period.split('-').map(Number)
   if (!y || !m) return period
   return new Date(y, m - 1, 1).toLocaleDateString('es-MX', { month: 'long', year: 'numeric' })
@@ -241,6 +244,17 @@ function EstadoCuentaModal({ mode, statementId, partnershipId, onClose, onChange
             )}
           </div>
 
+          {(detail.lines?.length ?? 0) > 0 && (
+            <div className="rounded-xl" style={{ border: '1px solid var(--border)' }}>
+              {detail.lines!.map((l) => (
+                <div key={l.id} className="flex items-center justify-between gap-3 px-3 py-2 text-[13px]" style={{ borderBottom: '1px solid var(--border)' }}>
+                  <span style={{ color: 'var(--ink-900)' }}>{l.description}</span>
+                  <span className="font-bold whitespace-nowrap" style={{ color: 'var(--ink-900)' }}>{mxn(l.amount)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {detail.rows.length > 0 && (
           <div className="overflow-x-auto rounded-xl" style={{ border: '1px solid var(--border)' }}>
             <table className="w-full text-left text-[12.5px]" style={{ borderCollapse: 'collapse' }}>
               <thead>
@@ -263,6 +277,7 @@ function EstadoCuentaModal({ mode, statementId, partnershipId, onClose, onChange
               </tbody>
             </table>
           </div>
+          )}
 
           {msg && <div className="text-[13px] px-3 py-2 rounded-lg" style={{ background: 'var(--brand-50)', color: 'var(--brand-700)', border: '1px solid var(--brand-200)' }}>{msg}</div>}
 

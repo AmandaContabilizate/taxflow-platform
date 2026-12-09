@@ -30,7 +30,7 @@ import {
   Receipt,
   RefreshCw,
   RotateCcw,
-  ScanLine,
+  // ScanLine, // icono de 'Foto → Facturas' (george), oculto del menú de cliente hasta que se active la función
   Settings,
   ShieldAlert,
   ShieldCheck,
@@ -141,7 +141,8 @@ const GUEST_NAV: NavDef[] = [
   { id: 'diagnostico', label: 'Diagnóstico', Icon: Stethoscope, hint: 'Tu situación fiscal' },
   { id: 'declaraciones', label: 'Declaraciones', Icon: FileText, hint: 'Tus impuestos del mes' },
   { id: 'facturas', label: 'Facturación', Icon: FilePlus, hint: 'Emite y revisa facturas' },
-  { id: 'george', label: 'Recibos → Facturas', Icon: Receipt, hint: 'Convierte recibos en facturas' },
+  // Oculto del menú de cliente hasta activar la función (george); descomentar para volver a mostrarlo.
+  // { id: 'george', label: 'Recibos → Facturas', Icon: Receipt, hint: 'Convierte recibos en facturas' },
   { id: 'documentos', label: 'Bóveda', Icon: FolderLock, hint: 'Tu bóveda digital de CFDI y constancias' },
   { id: 'centro-notificaciones', label: 'Notificaciones', Icon: Bell, hint: 'Tus avisos y notificaciones' },
   { id: 'tramites', label: 'Trámites', Icon: FilePlus2, hint: 'Servicios extra' },
@@ -164,7 +165,8 @@ export const GUEST_NAV_GROUPED: NavSection[] = [
       { id: 'estatussat', label: 'Estatus SAT', Icon: Activity, hint: 'Monitoreo SAT' },
       { id: 'declaraciones', label: 'Declaraciones', Icon: FileText, hint: 'Tus impuestos del mes' },
       { id: 'facturas', label: 'Facturación', Icon: FilePlus, hint: 'Emite y revisa facturas' },
-      { id: 'george', label: 'Foto → Facturas', Icon: ScanLine, hint: 'Convierte fotos de recibos en facturas', badge: 'Pronto' },
+      // Oculto del menú de cliente hasta activar la función (george); descomentar (y el import ScanLine) para volver a mostrarlo.
+      // { id: 'george', label: 'Foto → Facturas', Icon: ScanLine, hint: 'Convierte fotos de recibos en facturas', badge: 'Pronto' },
       { id: 'documentos', label: 'Bóveda', Icon: FolderLock, hint: 'Tu bóveda digital de CFDI y constancias' },
       // Tips fiscales por régimen (spec-tips-fiscales §6): pantalla `aprende` con pestañas "Para ti" y "Aprende".
       { id: 'aprende', label: 'Tips fiscales', Icon: Lightbulb, hint: 'Recomendaciones para tu situación' },
@@ -413,6 +415,8 @@ const EMPRESA_FACTURACION_ITEM: NavDef = {
   label: 'Facturación',
   Icon: Receipt,
   hint: 'Estados de cuenta y pagos',
+  // Decisión 2026-12-08: fuera del menú lateral; se abre desde la tarjeta "Mi empresa" de Mi cuenta.
+  sidebarHidden: true,
 }
 const EMPRESA_USUARIOS_ITEM: NavDef = {
   id: 'empresa-usuarios',
@@ -813,12 +817,12 @@ export function roleNavSections(roleKey: RoleKey, permissions: string[] = [], co
     // más el portal "Mi empresa" que le den sus claims Empresa.*.
     const fixed = new Set(ROLE_NAV['external-provider'].map((i) => i.id))
     return MASTER_NAV_SECTIONS
-      .map((s) => ({ ...s, items: s.items.filter((i) => (fixed.has(i.id) || byClaims(i.id)) && byProduct(i.id)).map(relabel) }))
+      .map((s) => ({ ...s, items: s.items.filter((i) => !i.sidebarHidden && (fixed.has(i.id) || byClaims(i.id)) && byProduct(i.id)).map(relabel) }))
       .filter((s) => s.items.length > 0)
   }
   const visible = (id: string) => id === 'home' || id === 'centro-notificaciones' || byClaims(id)
   return MASTER_NAV_SECTIONS
-    .map((s) => ({ ...s, items: s.items.filter((i) => visible(i.id) && byProduct(i.id)).map(relabel) }))
+    .map((s) => ({ ...s, items: s.items.filter((i) => !i.sidebarHidden && visible(i.id) && byProduct(i.id)).map(relabel) }))
     .filter((s) => s.items.length > 0)
 }
 

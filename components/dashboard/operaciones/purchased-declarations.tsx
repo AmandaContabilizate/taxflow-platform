@@ -148,20 +148,24 @@ function origenFromParams(_mode: Mode, params: URLSearchParams): OrigenFiltro {
 const ASSIGN_PERMISSION = 'AssignAccountant'
 
 /**
- * Filtro "Descargas" (?descargas=facturas|todas) del nivel 1: contribuyentes con al menos una
- * declaración mensual cuyas descargas SAT del periodo ya están completas. Solo existe en las
- * vistas que consumen declaration-taxpayers (regularization-taxpayers no lo acepta).
+ * Filtro "Descargas" (?descargas=parcial|todas) del nivel 1: contribuyentes con al menos una
+ * declaración mensual cuyas descargas SAT del periodo cumplen. `parcial` = facturas emitidas y
+ * recibidas ya cubren el mes (aunque falte la cola 1-6 del mes siguiente: el contador revisa la
+ * clasificación desde el día 1); `todas` = facturas y retenciones completas. "Facturas listas"
+ * (?descargas=facturas) se retiró: sin retenciones no se puede trabajar la declaración, y una URL
+ * vieja con ese valor se trata como sin filtro. Solo existe en las vistas que consumen
+ * declaration-taxpayers (regularization-taxpayers no lo acepta).
  */
-type DescargasFiltro = '' | 'facturas' | 'todas'
+type DescargasFiltro = '' | 'parcial' | 'todas'
 const DOWNLOADS_AVAILABLE: Record<Mode, boolean> = { all: true, future: true, regularization: false }
 
 function descargasFromParams(mode: Mode, params: URLSearchParams): DescargasFiltro {
   if (!DOWNLOADS_AVAILABLE[mode]) return ''
   const raw = params.get('descargas')
-  return raw === 'facturas' || raw === 'todas' ? raw : ''
+  return raw === 'parcial' || raw === 'todas' ? raw : ''
 }
 
-const DOWNLOADS_BY_FILTER = { facturas: 'invoices', todas: 'all' } as const
+const DOWNLOADS_BY_FILTER = { parcial: 'invoices-partial', todas: 'all' } as const
 
 /** `DeclarationStatus.InProcess` — Regularizaciones arranca con este estatus preseleccionado (D4). */
 const IN_PROCESS_STATUS_ID = 15
@@ -579,12 +583,12 @@ function TaxpayerGroups({
                 value={descargas}
                 onChange={(e) => changeDescargas(e.target.value as DescargasFiltro)}
                 aria-label="Filtrar por descargas del SAT"
-                title="Contribuyentes con al menos una declaración mensual cuyas descargas del periodo ya están completas (se aplica sobre el periodo elegido). Las retenciones requieren CIEC válida."
+                title="Contribuyentes con al menos una declaración mensual en el periodo elegido. Facturas parcial: facturas emitidas y recibidas ya descargadas del mes completo, aunque falten los primeros días del mes siguiente. Facturas y retenciones listas: las cuatro descargas completas (las retenciones requieren CIEC válida)."
                 className="px-3 py-2.5 rounded-lg text-[12.5px] font-semibold outline-none cursor-pointer"
                 style={selectStyle}
               >
                 <option value="">Todas las descargas</option>
-                <option value="facturas">Facturas listas</option>
+                <option value="parcial">Facturas parcial</option>
                 <option value="todas">Facturas y retenciones listas</option>
               </select>
             )}
