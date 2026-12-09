@@ -68,7 +68,7 @@
     "react-dom": "^19",
     "react-hook-form": "^7.93.0",
     "react-resizable-panels": "^2.1.9",
-    "recharts": "2.15.4",
+    "recharts": "3.11.3",
     "remotion": "^4.0.549",
     "server-only": "^0.0.1",
     "sonner": "^1.7.4",
