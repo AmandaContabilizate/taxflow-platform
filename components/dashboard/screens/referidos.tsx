@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getMyReferrals } from '@/features/referrals/actions/getMyReferrals.action'
 import type { ReferralItem, ReferralRewardState, ReferralsSummary } from '@/features/referrals/types'
 import { DISPLAY, MONO } from '../constants'
-import { REFERIDOS_VISTO_KEY } from '../FloatingReferidosButton'
+import { REFERIDOS_VISTO_KEY } from '../floating-actions'
 import type { GoFn } from '../types'
 import { Btn, Card, ErrorState, Pill } from '../ui'
 
