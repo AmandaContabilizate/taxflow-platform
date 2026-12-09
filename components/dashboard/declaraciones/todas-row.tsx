@@ -17,11 +17,12 @@ interface Props {
   d: AllDeclarationItem
   rfc: string
   legalName: string
-  onComments: (declarationId: number) => void
+  onComments?: (declarationId: number) => void
   onViewDetail: (subject: ClientDeclarationSubject) => void
+  taxpayerId?: number
 }
 
-export function TodasRow({ d, rfc, legalName, onComments, onViewDetail }: Props) {
+export function TodasRow({ d, rfc, legalName, onComments, onViewDetail, taxpayerId }: Props) {
   const status = declarationStatusBadge(d.statusCode, d.statusLabel)
   const presented = PRESENTED_CODES.has(d.statusCode)
   const regularization = regularizationBadge(d.declarationKind, d.statusCode)
@@ -31,7 +32,10 @@ export function TodasRow({ d, rfc, legalName, onComments, onViewDetail }: Props)
       : monthYear(d.fiscalYear, d.month)
 
   return (
-    <div className="flex items-center gap-3 px-5 py-4">
+    <div
+      className="flex items-center gap-3 px-5 py-4"
+      title={taxpayerId ? `Estatus interno: ${d.statusCode} · ${d.statusId}` : undefined}
+    >
       <div
         className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
         style={{
@@ -58,9 +62,17 @@ export function TodasRow({ d, rfc, legalName, onComments, onViewDetail }: Props)
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
         <button
-          onClick={() => onComments(d.declarationId)}
-          title="Comentarios"
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-bold transition hover:opacity-90"
+          type="button"
+          onClick={onComments ? () => onComments(d.declarationId) : undefined}
+          disabled={!onComments}
+          title={
+            onComments
+              ? 'Comentarios'
+              : 'El cliente abre aquí sus comentarios. Desde la vista del cliente no se abren.'
+          }
+          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-bold transition ${
+            onComments ? 'hover:opacity-90' : 'cursor-default'
+          }`}
           style={{ background: 'var(--card)', border: '1px solid var(--border-strong)', color: 'var(--foreground)' }}
         >
           <MessageSquare size={14} /> Comentarios
@@ -101,7 +113,7 @@ export function TodasRow({ d, rfc, legalName, onComments, onViewDetail }: Props)
             <Download size={14} /> Pago
           </a>
         )}
-        <SatReadingButton declarationId={d.declarationId} title={filingTitle(title, d.complementNumber)} />
+        <SatReadingButton declarationId={d.declarationId} taxpayerId={taxpayerId} title={filingTitle(title, d.complementNumber)} />
         <button
           onClick={() =>
             onViewDetail({
@@ -119,6 +131,7 @@ export function TodasRow({ d, rfc, legalName, onComments, onViewDetail }: Props)
               paymentAcknowledgmentPdfUrl: d.paymentAcknowledgmentPdfUrl,
               submittedAt: d.submittedAt,
               complementNumber: d.complementNumber,
+              ...(taxpayerId ? { taxpayerId } : {}),
             })
           }
           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-bold transition hover:opacity-90"
