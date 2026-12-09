@@ -794,3 +794,64 @@ html[data-season="christmas"] .seasonal-avatar {
     animation: none !important;
   }
 }
+
+/* ---------- Tips fiscales (cliente): entrada escalonada, respuesta al clic y salida al descartar ----------
+   Solo transform/opacity. Entradas con --ease-out-strong; la salida es una transición (no keyframes) para que
+   descartar dos tarjetas seguidas no reinicie nada. Reduced motion: solo opacidad. */
+@keyframes tip-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes tip-hero-sweep {
+  from { transform: translateX(-130%) skewX(-16deg); }
+  to   { transform: translateX(230%) skewX(-16deg); }
+}
+@keyframes tip-count-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.tip-enter {
+  animation: tip-in 220ms var(--ease-out-strong) both;
+  animation-delay: calc(var(--tip-i, 0) * 45ms);
+}
+.tip-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 160ms var(--ease-out-strong), box-shadow 160ms ease, opacity 180ms var(--ease-out-strong);
+}
+.tip-card::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 4px;
+  background: var(--tip-accent, var(--ink-300));
+  opacity: 0.9;
+}
+.tip-card[data-leaving='1'] {
+  opacity: 0;
+  transform: scale(0.97) translateY(4px);
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .tip-card:hover { transform: translateY(-2px); box-shadow: 0 16px 36px -18px rgba(34, 17, 88, 0.40); }
+}
+.tip-card:active { transform: scale(0.985); }
+.tip-hero { position: relative; overflow: hidden; }
+.tip-hero-sweep {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.35) 50%, transparent 100%);
+  animation: tip-hero-sweep 900ms linear 250ms 1 both;
+}
+.tip-count { animation: tip-count-in 260ms var(--ease-out-strong) both; }
+.tip-chip { animation: tip-in 200ms var(--ease-out-strong) both; animation-delay: calc(120ms + var(--tip-i, 0) * 50ms); }
+.tip-icon { transition: transform 160ms var(--ease-out-strong); }
+@media (hover: hover) and (pointer: fine) {
+  .tip-card:hover .tip-icon { transform: rotate(-6deg) scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tip-enter, .tip-chip, .tip-count { animation: ui-fade-in 150ms ease-out both; }
+  .tip-hero-sweep { animation: none; opacity: 0; }
+  .tip-card, .tip-card:hover, .tip-card:active { transform: none; }
+  .tip-card[data-leaving='1'] { transform: none; }
+  .tip-icon, .tip-card:hover .tip-icon { transform: none; }
+}

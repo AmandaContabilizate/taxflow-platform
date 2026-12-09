@@ -9,7 +9,8 @@ import { downloadFile } from '@/lib/common/downloadFile'
 import { Modal } from '../modal'
 import { useHasPermission } from '../permissions'
 import { Btn } from '../ui'
-import { MESES, selectStyle } from './purchased-declarations'
+import { MESES } from './purchased-declarations'
+import { selectStyle } from './select-style'
 
 /** Habilita el filtro "Contador asignado" y `accountantUserId` en el back. */
 const ASSIGN_ACCOUNTANT_CLAIM = 'AssignAccountant'

@@ -21,6 +21,9 @@ const LAYOUT = [
   { key: 'externalId', label: 'Identificador interno', required: false, sample: 'EMP-0012' },
   { key: 'city', label: 'Ciudad', required: false, sample: 'Monterrey' },
   { key: 'state', label: 'Estado', required: false, sample: 'Nuevo León' },
+  // Producto Empleados (spec-vista-empresarial-empleados §6): filtros y adopción por área.
+  { key: 'area', label: 'Área', required: false, sample: 'Operaciones' },
+  { key: 'branch', label: 'Sucursal', required: false, sample: 'Monterrey Norte' },
 ] as const
 type LayoutKey = (typeof LAYOUT)[number]['key']
 
@@ -50,6 +53,8 @@ function headerKey(h: string): LayoutKey | 'ignore' | null {
   if (n.includes('identificador') || n.includes('id interno') || n === 'id') return 'externalId'
   if (n.includes('ciudad') || n.includes('municipio')) return 'city'
   if (n.includes('estado') || n.includes('entidad')) return 'state'
+  if (n === 'area' || n === 'área' || n.includes('departamento')) return 'area'
+  if (n.includes('sucursal') || n.includes('plaza') || n.includes('sede')) return 'branch'
   if (n.includes('campa')) return 'ignore'
   return null
 }
@@ -167,6 +172,8 @@ function gridToRows(grid: string[][]): { rows: ParsedRow[]; byHeader: boolean } 
         externalId: get(cells, 'externalId').trim() || null,
         city: get(cells, 'city').trim() || null,
         state: get(cells, 'state').trim() || null,
+        area: get(cells, 'area').trim() || null,
+        branch: get(cells, 'branch').trim() || null,
       },
     }
   })
@@ -339,7 +346,7 @@ export function EmpresaCargaMasivaScreen({ partnershipId }: { partnershipId?: nu
             <details className="text-[13px]" style={{ color: 'var(--ink-500)' }}>
               <summary className="cursor-pointer font-bold" style={{ color: 'var(--ink-700)' }}>O pega las filas desde Excel</summary>
               <div className="flex flex-col gap-2 mt-2">
-                <textarea value={pasted} onChange={(e) => setPasted(e.target.value)} rows={6} placeholder="Nombre	Apellidos	Correo	Teléfono	RFC	Tipo de relación	Identificador interno	Ciudad	Estado" className="emp-input w-full font-mono text-[12.5px]" />
+                <textarea value={pasted} onChange={(e) => setPasted(e.target.value)} rows={6} placeholder="Nombre	Apellidos	Correo	Teléfono	RFC	Tipo de relación	Identificador interno	Ciudad	Estado	Área	Sucursal" className="emp-input w-full font-mono text-[12.5px]" />
                 <div><EmpBtn kind="ghost" small onClick={usePasted} disabled={!pasted.trim()}>Usar lo pegado</EmpBtn></div>
               </div>
             </details>
@@ -430,6 +437,11 @@ export function EmpresaCargaMasivaScreen({ partnershipId }: { partnershipId?: nu
                 <p className="emp-section-sub" style={{ margin: 0 }}>{fileName ?? 'Texto pegado'}</p>
               </div>
             </div>
+            {result.add.blockedByOverdue && (
+              <div className="emp-note" style={{ color: 'var(--danger-ink)' }}>
+                Tu empresa tiene un estado de cuenta vencido: no se cargó a nadie. Al pagarlo podrás invitar de nuevo (Mi cuenta › Mi empresa › Estados de cuenta).
+              </div>
+            )}
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               <Stat label="Creadas" value={result.add.created} tone="green" />
               <Stat label="Ya eran clientes" value={result.add.linkedExisting} tone="green" />
@@ -437,12 +449,12 @@ export function EmpresaCargaMasivaScreen({ partnershipId }: { partnershipId?: nu
               <Stat label="Con error" value={result.add.failed} tone={result.add.failed > 0 ? 'red' : undefined} />
               <Stat label="Invitadas" text={result.invited == null ? 'Después' : String(result.invited)} tone={result.invited ? 'green' : undefined} />
             </div>
-            {result.add.rows.some((r) => r.status === 'error' || r.status === 'omitida') && (
+            {result.add.rows.some((r) => r.status === 'error' || r.status === 'omitida' || (r.status === 'creada' && !!r.message)) && (
               <div className="overflow-x-auto rounded-2xl" style={{ border: '1px solid var(--border)' }}>
                 <table className="emp-table">
                   <thead><tr><th>Fila</th><th>Correo</th><th>Resultado</th><th>Detalle</th></tr></thead>
                   <tbody>
-                    {result.add.rows.filter((r) => r.status === 'error' || r.status === 'omitida').map((r) => (
+                    {result.add.rows.filter((r) => r.status === 'error' || r.status === 'omitida' || (r.status === 'creada' && !!r.message)).map((r) => (
                       <tr key={`${r.row}-${r.email}`}>
                         <td style={{ color: 'var(--ink-400)' }}>{valid[r.row]?.n ?? r.row + 1}</td>
                         <td style={{ color: 'var(--ink-900)' }}>{r.email || '—'}</td>

@@ -21,6 +21,15 @@ import { OriginFilter, type OrigenFiltro, originsFor, Pagination } from '../clie
 import { DISPLAY, MONO } from '../constants'
 import { Badge, type BadgeKind, Btn, Card, CiecUpdateModal, CiecValidationBadge, ErrorState, HelpBox } from '../ui'
 import { buildUrl, numParam, useUrlState } from '../url-state'
+import { PresentacionCell } from './presentacion-cell'
+import { selectStyle } from './select-style'
+import {
+  kindFromTipo,
+  PresentacionFilter,
+  presentacionFromParams,
+  TipoFilter,
+  tipoFromParams,
+} from './tipo-presentacion-filters'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { AccountantCell } from './accountant-cell'
 import { DeclarationDetail } from './declaration-detail'
@@ -139,20 +148,24 @@ function origenFromParams(_mode: Mode, params: URLSearchParams): OrigenFiltro {
 const ASSIGN_PERMISSION = 'AssignAccountant'
 
 /**
- * Filtro "Descargas" (?descargas=facturas|todas) del nivel 1: contribuyentes con al menos una
- * declaración mensual cuyas descargas SAT del periodo ya están completas. Solo existe en las
- * vistas que consumen declaration-taxpayers (regularization-taxpayers no lo acepta).
+ * Filtro "Descargas" (?descargas=parcial|todas) del nivel 1: contribuyentes con al menos una
+ * declaración mensual cuyas descargas SAT del periodo cumplen. `parcial` = facturas emitidas y
+ * recibidas ya cubren el mes (aunque falte la cola 1-6 del mes siguiente: el contador revisa la
+ * clasificación desde el día 1); `todas` = facturas y retenciones completas. "Facturas listas"
+ * (?descargas=facturas) se retiró: sin retenciones no se puede trabajar la declaración, y una URL
+ * vieja con ese valor se trata como sin filtro. Solo existe en las vistas que consumen
+ * declaration-taxpayers (regularization-taxpayers no lo acepta).
  */
-type DescargasFiltro = '' | 'facturas' | 'todas'
+type DescargasFiltro = '' | 'parcial' | 'todas'
 const DOWNLOADS_AVAILABLE: Record<Mode, boolean> = { all: true, future: true, regularization: false }
 
 function descargasFromParams(mode: Mode, params: URLSearchParams): DescargasFiltro {
   if (!DOWNLOADS_AVAILABLE[mode]) return ''
   const raw = params.get('descargas')
-  return raw === 'facturas' || raw === 'todas' ? raw : ''
+  return raw === 'parcial' || raw === 'todas' ? raw : ''
 }
 
-const DOWNLOADS_BY_FILTER = { facturas: 'invoices', todas: 'all' } as const
+const DOWNLOADS_BY_FILTER = { parcial: 'invoices-partial', todas: 'all' } as const
 
 /** `DeclarationStatus.InProcess` — Regularizaciones arranca con este estatus preseleccionado (D4). */
 const IN_PROCESS_STATUS_ID = 15
@@ -276,12 +289,6 @@ function statusFilterFromParams(mode: Mode, params: URLSearchParams): StatusFilt
 export const regimeLabel = (r: TaxpayerRegime) =>
   [r.satCode, r.name].filter(Boolean).join(' · ') || `Régimen ${r.id}`
 
-export const selectStyle = {
-  background: 'var(--input)',
-  border: '1px solid var(--border)',
-  color: 'var(--ink-700)',
-}
-
 /* -------------------------------------------------------------------------- */
 /*  Nivel 1 — contribuyentes con compras                                       */
 /* -------------------------------------------------------------------------- */
@@ -298,8 +305,9 @@ function TaxpayerGroups({
   onOpen: (g: TaxpayerGroup, taxRegimeId: number | null) => void
 }) {
   const copy = COPY[mode]
-  const kind = KIND_BY_MODE[mode]
   const { params, setParams, pathname } = useUrlState()
+  const tipo = tipoFromParams(params)
+  const kind = KIND_BY_MODE[mode] ?? kindFromTipo(tipo)
   const isManager = permissions.includes(ASSIGN_PERMISSION)
   // '' = todas las carteras; un userId = cartera de ese contador.
   const [contadorFiltro, setContadorFiltro] = useState('')
@@ -545,6 +553,16 @@ function TaxpayerGroups({
               </span>
             )}
 
+            {mode === 'all' && (
+              <TipoFilter
+                value={tipo}
+                onChange={(v) => {
+                  setSkip(0)
+                  setParams({ tipo: v }, { replace: true })
+                }}
+              />
+            )}
+
             <select
               value={statusSelectValue}
               onChange={(e) => changeStatus(e.target.value)}
@@ -565,12 +583,12 @@ function TaxpayerGroups({
                 value={descargas}
                 onChange={(e) => changeDescargas(e.target.value as DescargasFiltro)}
                 aria-label="Filtrar por descargas del SAT"
-                title="Contribuyentes con al menos una declaración mensual cuyas descargas del periodo ya están completas (se aplica sobre el periodo elegido). Las retenciones requieren CIEC válida."
+                title="Contribuyentes con al menos una declaración mensual en el periodo elegido. Facturas parcial: facturas emitidas y recibidas ya descargadas del mes completo, aunque falten los primeros días del mes siguiente. Facturas y retenciones listas: las cuatro descargas completas (las retenciones requieren CIEC válida)."
                 className="px-3 py-2.5 rounded-lg text-[12.5px] font-semibold outline-none cursor-pointer"
                 style={selectStyle}
               >
                 <option value="">Todas las descargas</option>
-                <option value="facturas">Facturas listas</option>
+                <option value="parcial">Facturas parcial</option>
                 <option value="todas">Facturas y retenciones listas</option>
               </select>
             )}
@@ -789,8 +807,10 @@ function PurchasedTable({
   onOpen: (d: TaxpayerDeclarationItem) => void
 }) {
   const copy = COPY[mode]
-  const kind = KIND_BY_MODE[mode]
   const { params, setParams, pathname } = useUrlState()
+  const tipo = tipoFromParams(params)
+  const kind = KIND_BY_MODE[mode] ?? kindFromTipo(tipo)
+  const presentacion = presentacionFromParams(params)
 
   const [page, setPage] = useState<PagedDeclarations<TaxpayerDeclarationItem>>(emptyPage(TAKE))
   const [skip, setSkip] = useState(0)
@@ -824,6 +844,7 @@ function PurchasedTable({
       periodYear,
       periodMonth,
       statusId,
+      presentacion,
       origins: originsFor(origen),
     })
     if (res.success) setPage(res.value)
@@ -832,7 +853,7 @@ function PurchasedTable({
       setPage(emptyPage(TAKE))
     }
     setLoading(false)
-  }, [mode, kind, rfc, skip, regimeId, periodMode, periodYear, periodMonth, statusId, origen])
+  }, [mode, kind, rfc, skip, regimeId, periodMode, periodYear, periodMonth, statusId, origen, presentacion])
 
   useEffect(() => {
     void load()
@@ -880,7 +901,7 @@ function PurchasedTable({
   )
 
   const totalPages = Math.max(1, Math.ceil(page.total / TAKE))
-  const filtering = Boolean(periodValueId || year || regimeId)
+  const filtering = Boolean(periodValueId || year || regimeId || presentacion || (mode === 'all' && tipo))
 
   // El régimen viaja al back: cambiar de régimen reordena el universo, así que
   // la paginación vuelve al inicio.
@@ -949,12 +970,30 @@ function PurchasedTable({
             ))}
           </select>
 
+          <PresentacionFilter
+            value={presentacion}
+            onChange={(v) => {
+              setSkip(0)
+              setParams({ presentacion: v }, { replace: true })
+            }}
+          />
+
+          {mode === 'all' && (
+            <TipoFilter
+              value={tipo}
+              onChange={(v) => {
+                setSkip(0)
+                setParams({ tipo: v }, { replace: true })
+              }}
+            />
+          )}
+
           {filtering && (
             <button
               type="button"
               onClick={() => {
                 setSkip(0)
-                setParams({ period: null, year: null, regimen: null }, { replace: true })
+                setParams({ period: null, year: null, regimen: null, presentacion: null, tipo: null }, { replace: true })
               }}
               className="px-3 py-2 rounded-lg text-[12.5px] font-bold"
               style={{ background: 'var(--card)', border: '1px solid var(--border-strong)', color: 'var(--ink-700)' }}
@@ -997,6 +1036,7 @@ function PurchasedTable({
                       'Periodo',
                       'Asignada a venta',
                       'Régimen',
+                      'Presentación',
                       ...(mode === 'all' ? ['Tipo'] : []),
                       'Estatus',
                       '',
@@ -1026,6 +1066,9 @@ function PurchasedTable({
                             : '—'}
                         </td>
                         <td className="px-5 py-4" style={{ color: 'var(--ink-700)' }}>{d.taxRegimeName ?? '—'}</td>
+                        <td className="px-5 py-4 whitespace-nowrap" style={{ color: 'var(--ink-700)' }}>
+                          <PresentacionCell complementNumber={d.complementNumber} />
+                        </td>
                         {mode === 'all' && (
                           <td className="px-5 py-4">
                             {d.declarationKind != null && TIPO_LABEL[d.declarationKind] ? (
@@ -1189,7 +1232,7 @@ export function PurchasedDeclarations({
   }
 
   const backToGroups = () =>
-    setParams({ rfc: null, decl: null, period: null, year: null, regimen: null })
+    setParams({ rfc: null, decl: null, period: null, year: null, regimen: null, presentacion: null })
 
   if (declarationId) {
     const current = subject?.declarationId === declarationId ? subject : stubSubject(declarationId, rfcParam)

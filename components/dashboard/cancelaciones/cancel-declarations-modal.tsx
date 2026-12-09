@@ -16,7 +16,7 @@ import { getErrorMessage, hasErrorCode } from '@/lib/api/errorMessages'
 import { declarationStatusBadge } from '../declaraciones/parts'
 import { Modal } from '../modal'
 import { Badge } from '../ui'
-import { selectStyle } from '../operaciones/purchased-declarations'
+import { selectStyle } from '../operaciones/select-style'
 import {
   FieldLabel,
   Notice,

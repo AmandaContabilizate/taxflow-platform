@@ -18,9 +18,14 @@ interface GetMyCompanySummaryResponse {
  */
 export async function getMyCompanySummary(
   partnershipId?: number,
+  fiscalYear?: number,
 ): Promise<Result<{ resumen: CompanySummary; esInterno: boolean }, EmpresaError>> {
   try {
-    const query = partnershipId ? `?partnershipId=${partnershipId}` : "";
+    const qs = new URLSearchParams();
+    if (partnershipId) qs.set("partnershipId", String(partnershipId));
+    // Producto Empleados: ejercicio del bloque anual; vacío = el vigente (regla del 30 de abril).
+    if (fiscalYear) qs.set("fiscalYear", String(fiscalYear));
+    const query = qs.toString() ? `?${qs.toString()}` : "";
     const data = await fetchGet<GetMyCompanySummaryResponse>(`${API_ROUTES.EMPRESA.RESUMEN}${query}`, "empresa");
     return ok({ resumen: data.resumen, esInterno: data.esInterno });
   } catch (e) {

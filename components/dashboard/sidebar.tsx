@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react'
 import { ArrowLeftRight, ChevronDown, LogOut, Moon, Plus, Sun, PanelLeftClose, PanelLeftOpen, UserPlus, PlusCircle, X } from 'lucide-react'
 import Image from 'next/image'
 import { useTheme } from 'next-themes'
+import { hasCompanyClaims, useCompanyProduct } from '@/features/empresa/stores/companyProductStore'
 import { myRoleLabel, useMyRoles } from '@/features/roles/hooks/useMyRoles'
 import { useRfcStore } from '@/features/taxpayers/stores/rfcStore'
 import { useNotifications } from '@/hooks/useNotifications'
@@ -71,9 +72,11 @@ export function Sidebar({
 
   const roleKey = normalizeRole(role)
   const isClient = roleKey === 'guest'
+  // Producto Empleados: el perfil de la empresa decide qué opciones de MI EMPRESA se ven (solo usuarios con claims Empresa.*).
+  const companyProduct = useCompanyProduct(roleKey === 'external-provider' || roleKey === 'empresa' || hasCompanyClaims(permissions))
   // Diseño único: el menú se deriva de los PERMISOS del token (MODULE_CLAIMS);
   // guest y proveedor externo usan su nav fijo. Colapsado (solo íconos) va plano.
-  const groupedNav = roleNavSections(roleKey, permissions)
+  const groupedNav = roleNavSections(roleKey, permissions, companyProduct)
   const baseNav = isClient ? (ROLE_NAV[roleKey] ?? ROLE_NAV.guest) : groupedNav.flatMap((s) => s.items)
 
   const {

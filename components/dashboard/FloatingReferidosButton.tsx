@@ -46,7 +46,7 @@ export function FloatingReferidosButton({ go, hidden }: { go: GoFn; hidden?: boo
   // Posición: siempre encima de Conta Vic, alineado a su borde derecho, con 32 px de aire. Conta Vic se
   // puede arrastrar y recuerda su posición, así que se sigue su rect real (MutationObserver sobre su
   // style) en vez de adivinar. Si no está, esquina inferior derecha.
-  const [pos, setPos] = useState<{ left: number; top: number; transition: string } | null>(null)
+  const [pos, setPos] = useState<{ right: number; top: number; transition: string } | null>(null)
 
   useEffect(() => {
     if (hidden) return
@@ -73,14 +73,15 @@ export function FloatingReferidosButton({ go, hidden }: { go: GoFn; hidden?: boo
       const myRect = me.getBoundingClientRect()
       const vic = findVic()
       if (!vic) {
-        setPos({ left: window.innerWidth - myRect.width - 20, top: window.innerHeight - myRect.height - 150, transition: 'none' })
+        setPos({ right: 20, top: window.innerHeight - myRect.height - 150, transition: 'none' })
         return
       }
       const r = vic.getBoundingClientRect()
       const arrastrando = vic.style.transition === 'none'
-      const left = Math.max(8, Math.min(r.right - myRect.width, window.innerWidth - myRect.width - 8))
+      const viewportWidth = document.documentElement.clientWidth
+      const right = Math.max(8, Math.min(viewportWidth - r.right, viewportWidth - myRect.width - 8))
       const top = Math.max(8, r.top - myRect.height - GAP)
-      setPos({ left, top, transition: arrastrando ? 'none' : 'left 0.35s cubic-bezier(0.16, 1, 0.3, 1), top 0.2s ease-out' })
+      setPos({ right, top, transition: arrastrando ? 'none' : 'right 0.35s cubic-bezier(0.16, 1, 0.3, 1), top 0.2s ease-out' })
     }
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(recalc)
@@ -124,7 +125,7 @@ export function FloatingReferidosButton({ go, hidden }: { go: GoFn; hidden?: boo
         data-animar={animar ? '1' : '0'}
         style={
           pos
-            ? { left: pos.left, top: pos.top, transition: pos.transition }
+            ? { right: pos.right, left: 'auto', top: pos.top, transition: pos.transition }
             // Primer render (aún sin medir): fuera de vista para que no parpadee en la esquina.
             : { right: 20, bottom: 150, visibility: 'hidden' }
         }
@@ -161,11 +162,11 @@ export function FloatingReferidosButton({ go, hidden }: { go: GoFn; hidden?: boo
           </div>
 
           <div className="flex items-center gap-1.5 leading-none whitespace-nowrap select-none">
-            <span className="text-[13px] font-extrabold tracking-tight" style={{ ...DISPLAY, color: '#221158' }}>
+            <span className="text-[13px] leading-[18px] font-extrabold tracking-tight" style={{ ...DISPLAY, color: '#221158' }}>
               Referidos
             </span>
             <span
-              className="text-[10.5px] font-extrabold px-1.5 py-0.5 rounded-full leading-none"
+              className="inline-flex items-center h-[18px] text-[10.5px] font-extrabold px-1.5 rounded-full leading-none"
               style={{ background: '#E6FCF6', color: '#00876B', border: '1px solid #93F1D6' }}
             >
               {visto ? '5 %' : 'Nuevo · 5 %'}
