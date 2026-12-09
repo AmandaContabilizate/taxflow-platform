@@ -44,7 +44,7 @@ export const taxpayerGroupsSchema = z.object({
   /** Solo gerencia (AssignAccountant); sin el claim el back lo ignora en silencio. */
   accountantUserId: z.string().trim().min(1).optional(),
   /** Descargas SAT listas: `invoices` = facturas, `all` = facturas y retenciones. Solo declaration-taxpayers. */
-  downloads: z.enum(['invoices', 'all']).optional(),
+  downloads: z.enum(['invoices-partial', 'all']).optional(),
   ...filters,
   ...paging,
 })
