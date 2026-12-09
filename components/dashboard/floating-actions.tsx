@@ -11,15 +11,16 @@ export const REFERIDOS_VISTO_KEY = 'referidos-visto'
 
 const CSS = `
 @keyframes fa-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fa-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fa-anillo { 0% { transform: scale(1); opacity: 0.7; } 100% { transform: scale(2.2); opacity: 0; } }
-.fa-pill { animation: fa-in 180ms var(--ease-out-strong) both; animation-delay: calc(var(--fa-i, 0) * 40ms); }
+.fa-pill { animation: fa-in 180ms var(--ease-out-strong) backwards; animation-delay: calc(var(--fa-i, 0) * 40ms); }
 .fa-anillo { animation: fa-anillo 1.1s var(--ease-out-strong) 900ms 3; }
 .fa-icono { transition: transform 180ms var(--ease-out-strong); }
 @media (hover: hover) and (pointer: fine) {
-  .fa-pill:hover { background: var(--brand-50); }
+  .fa-pill:hover { background: var(--muted); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fa-pill { animation: none; }
+  .fa-pill { animation: fa-fade 150ms ease-out backwards; animation-delay: 0ms; }
   .fa-anillo { animation: none; opacity: 0; }
   .fa-icono { transition: none; }
 }
@@ -89,7 +90,7 @@ export function FloatingActions({ go, showReferidos }: { go: GoFn; showReferidos
   const alignLeft = side === 'left'
   const opensDown = position.y + 28 < window.innerHeight / 2
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (hasMoved || Date.now() - lastDragEndRef.current < 300) {
+    if (e.detail !== 0 && (hasMoved || Date.now() - lastDragEndRef.current < 300)) {
       e.preventDefault()
       e.stopPropagation()
       return
@@ -105,7 +106,6 @@ export function FloatingActions({ go, showReferidos }: { go: GoFn; showReferidos
           asideRef.current = el
           elementRef.current = el as HTMLDivElement | null
         }}
-        aria-label="Accesos rápidos"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -123,7 +123,7 @@ export function FloatingActions({ go, showReferidos }: { go: GoFn; showReferidos
           onClick={handleClick}
           draggable={false}
           aria-expanded={open}
-          aria-controls={menuId}
+          aria-controls={open ? menuId : undefined}
           aria-label={
             open
               ? 'Cerrar accesos rápidos'
@@ -153,6 +153,7 @@ export function FloatingActions({ go, showReferidos }: { go: GoFn; showReferidos
               alignLeft={alignLeft}
               visto={visto}
               showReferidos={showReferidos}
+              onClose={() => setOpen(false)}
               firstRef={firstRef}
               onReferidos={() => {
                 setOpen(false)

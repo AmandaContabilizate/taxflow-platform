@@ -15,9 +15,10 @@ interface ItemsProps {
   showReferidos: boolean
   firstRef: Ref<HTMLAnchorElement>
   onReferidos: () => void
+  onClose: () => void
 }
 
-export function FloatingActionItems({ alignLeft, visto, showReferidos, firstRef, onReferidos }: ItemsProps) {
+export function FloatingActionItems({ alignLeft, visto, showReferidos, firstRef, onReferidos, onClose }: ItemsProps) {
   const dir = alignLeft ? 'flex-row-reverse pl-[9px] pr-4' : 'pr-[9px] pl-4'
   return (
     <>
@@ -26,6 +27,7 @@ export function FloatingActionItems({ alignLeft, visto, showReferidos, firstRef,
         href={WHATSAPP_URL}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={onClose}
         aria-label="Abrir chat con Conta Vic en WhatsApp"
         className={`${PILL} ${dir}`}
         style={{ ['--fa-i' as string]: 0 }}
