@@ -21,6 +21,7 @@
   --brand-600: #00AD87;
   --brand-700: #00876B;
   --brand-900: #054C3B;
+  --on-brand: #221158;
 
   /* Ink — tintes de Russian Violet #221158 */
   --ink-50: #F3F1FA;
@@ -137,6 +138,7 @@
 .dark {
   /* Dark mode — base Russian Violet, acentos Medium Spring Green y Blue-Violet */
   --background: #120A33;
+  --on-brand: #221158;
   --foreground: #E7E4F4;
   --card: #1A0F47;
   --card-foreground: #E7E4F4;

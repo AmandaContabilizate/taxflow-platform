@@ -9,8 +9,7 @@ import { DashboardHeader } from './header'
 import NotificationCenterPage from '@/app/dashboard/notificaciones/page'
 import { NotificationBell } from '@/components/notifications/NotificationBell'
 import { PushNotificationPrompt } from './PushNotificationPrompt'
-import { FloatingContadorButton } from './FloatingContadorButton'
-import { FloatingReferidosButton } from './FloatingReferidosButton'
+import { FloatingActions } from './floating-actions'
 import { DISPLAY, TITLES, normalizeRole } from './constants'
 import { PermissionsProvider } from './permissions'
 import { DashboardQueryProvider } from './query-provider'
@@ -319,8 +318,7 @@ export default function Dashboard({ fullName, email, rfc, role, permissions, use
           </div>
 
           <PushNotificationPrompt userId={userId} />
-          {isClient && <FloatingContadorButton />}
-          {isClient && <FloatingReferidosButton go={go} hidden={screen === 'referidos'} />}
+          {isClient && <FloatingActions go={go} showReferidos={screen !== 'referidos'} />}
 
           <ScreenRouter
             screen={screen}
