@@ -22,6 +22,7 @@ import { DISPLAY, MONO } from '../constants'
 import { Card } from '../ui'
 import { read612 } from './calc-612'
 import { type Json, money, num, percent, subObject } from './calc-read'
+import { ISR_626_SIN_SALDO_A_FAVOR, InfoHint, readIsr626 } from './isr-626'
 import { REGIMEN_612, InlineNotice } from './parts-612'
 
 /* -------------------------------------------------------------------------- */
@@ -83,6 +84,8 @@ interface Resumen {
   isrPagosPrevios?: number | null
   /** Cómo se llama el IVA retenido en la fórmula ("retenido por plataforma" en el 625). */
   etiquetaRetenido?: string
+  /** 626: las retenciones superan al ISR causado; el ISR del mes se presenta en 0 (sin saldo a favor). */
+  isrSinSaldoAFavor?: boolean
 }
 
 /**
@@ -134,7 +137,9 @@ function readResumen626(calc: DeclarationCalculations | null, generalTotal: Mone
     num(isr, ['incomesSubtotalAutorized']) ??
     (ingresosGravados.length > 0 ? ingresosGravados.reduce((a, b) => a + b, 0) : null)
 
-  const isrCargo = num(isr, ['ISR.retentionToPay'])
+  // El ISR a cargo se netea aquí (nunca negativo): ver readIsr626 para las filas viejas.
+  const isr626 = readIsr626(isr)
+  const isrCargo = isr626.cargo
   const ivaPagar = num(iva, ['totalIVA'])
 
   return {
@@ -147,9 +152,10 @@ function readResumen626(calc: DeclarationCalculations | null, generalTotal: Mone
     ivaRetenido: null,
     ivaSaldoPrevio: null,
     ivaDefinitiva: false,
-    isrCausado: num(isr, ['ISR.taxeBeforeRetentions']),
-    isrRetenciones: num(isr, ['ISR.isrRetentions']),
+    isrCausado: isr626.causado,
+    isrRetenciones: isr626.retenciones,
     isrCargo,
+    isrSinSaldoAFavor: isr626.sinSaldoAFavor,
     ivaPagar,
     tasaIsr: num(isr, ['ISR.porcentage']),
     total: totalAPagar(generalTotal, isrCargo, ivaPagar),
@@ -394,6 +400,7 @@ function StepRow({
   operands,
   value,
   last,
+  info,
 }: {
   index: number
   title: string
@@ -401,6 +408,8 @@ function StepRow({
   operands: string
   value: string
   last: boolean
+  /** Aviso con ⓘ junto al valor (ej. 626 sin saldo a favor). */
+  info?: string
 }) {
   return (
     <div
@@ -426,13 +435,14 @@ function StepRow({
       </div>
       <div className="text-[14px] font-extrabold whitespace-nowrap" style={{ ...MONO, color: 'var(--sky)' }}>
         {value}
+        {info && <InfoHint text={info} />}
       </div>
     </div>
   )
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Tarjeta de resumen                                                         */
+/*  Tarjeta de resumen                                                        */
 /* -------------------------------------------------------------------------- */
 
 interface Props {
@@ -612,6 +622,7 @@ export const ResumenDeclaracion = memo(function ResumenDeclaracion({ declaration
                     : `${fmt(r.isrCausado)} − ${fmt(r.isrRetenciones)}`
                 }
                 value={fmt(r.isrCargo)}
+                info={r.isrSinSaldoAFavor ? ISR_626_SIN_SALDO_A_FAVOR : undefined}
                 last={false}
               />
               {!sinIva && (
