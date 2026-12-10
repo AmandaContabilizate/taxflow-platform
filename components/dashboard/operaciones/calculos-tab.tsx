@@ -7,7 +7,14 @@ import { DISPLAY, MONO } from '../constants'
 import { Card } from '../ui'
 import { type Json, money, percent, pick, subObject, toNumber } from './calc-read'
 import { Calculos612 } from './calculos-612'
-import { ISR_626_SIN_SALDO_A_FAVOR, InfoHint, readIsr626 } from './isr-626'
+import { type BreakdownSpec, BreakdownTooltip } from './calc-breakdown'
+import {
+  ISR_626_SIN_SALDO_A_FAVOR,
+  InfoHint,
+  isrCargoBreakdown,
+  isrCausadoBreakdown626,
+  readIsr626,
+} from './isr-626'
 import { REGIMEN_612 } from './parts-612'
 
 /* -------------------------------------------------------------------------- */
@@ -29,6 +36,8 @@ interface RowSpec {
   derive?: (data: Json | null) => number | null
   /** Aviso con ⓘ junto al valor; null/undefined = sin aviso. */
   note?: (data: Json | null) => string | null
+  /** Desglose al pasar el cursor sobre el valor ("cómo se calculó"); null = sin hover. */
+  hover?: (data: Json | null) => BreakdownSpec | null
 }
 
 // Los ingresos vienen en `iva` (REQ-005 C-2). La fusión con los de la raíz de `isr`
@@ -174,7 +183,17 @@ const ISR_626_TAX_ROWS: RowSpec[] = [
   { id: 'r626-isr-li', label: 'Límite inferior', keys: ['ISR.lowerLimit'] },
   { id: 'r626-isr-ls', label: 'Límite superior', keys: ['ISR.upperLimit'] },
   { id: 'r626-isr-tasa', label: 'Tasa', keys: ['ISR.porcentage'], kind: 'percent' },
-  { id: 'r626-isr-cau', label: 'ISR causado', keys: ['ISR.taxeBeforeRetentions'] },
+  {
+    id: 'r626-isr-cau',
+    label: 'ISR causado',
+    keys: ['ISR.taxeBeforeRetentions'],
+    hover: (data) =>
+      isrCausadoBreakdown626({
+        ingresos: toNumber(pick(data, ['incomesSubtotalAutorized'])),
+        causado: toNumber(pick(data, ['ISR.taxeBeforeRetentions'])),
+        isr: data,
+      }),
+  },
   { id: 'r626-isr-ret', label: 'Retenciones de ISR', keys: ['ISR.isrRetentions'] },
   {
     id: 'r626-isr-cargo',
@@ -184,6 +203,7 @@ const ISR_626_TAX_ROWS: RowSpec[] = [
     // RESICO: nunca a favor. Las filas viejas guardaron abs(causado − retenido) en retentionToPay.
     derive: (data) => readIsr626(data).cargo,
     note: (data) => (readIsr626(data).sinSaldoAFavor ? ISR_626_SIN_SALDO_A_FAVOR : null),
+    hover: (data) => isrCargoBreakdown(readIsr626(data)),
   },
 ]
 
@@ -234,6 +254,7 @@ function ValueRow({
   last,
   total,
   info,
+  hover,
 }: {
   label: string
   value: string
@@ -243,6 +264,7 @@ function ValueRow({
   last: boolean
   total?: boolean
   info?: string | null
+  hover?: BreakdownSpec | null
 }) {
   return (
     <div
@@ -285,7 +307,7 @@ function ValueRow({
           className="text-[13.5px] font-bold text-right flex-shrink-0 w-[190px]"
           style={{ ...MONO, color: 'var(--ink-900)' }}
         >
-          {value}
+          <BreakdownTooltip spec={hover}>{value}</BreakdownTooltip>
           {info && <InfoHint text={info} />}
         </div>
       )}
@@ -349,7 +371,7 @@ const RowList = memo(function RowList({
       rows.map((row) => {
         const raw = row.derive ? row.derive(data) : toNumber(pick(data, row.keys))
         const value = raw == null ? '—' : row.kind === 'percent' ? percent(raw) : money(raw)
-        return { raw, value, info: row.note?.(data) ?? null }
+        return { raw, value, info: row.note?.(data) ?? null, hover: row.hover?.(data) ?? null }
       }),
     [rows, data],
   )
@@ -357,13 +379,14 @@ const RowList = memo(function RowList({
   return (
     <div>
       {rows.map((row, i) => {
-        const { raw, value, info } = values[i]
+        const { raw, value, info, hover } = values[i]
         return (
           <ValueRow
             key={row.id}
             label={row.label}
             value={value}
             info={info}
+            hover={hover}
             editable={row.editable && !readOnly}
             draft={drafts[row.id] ?? (raw != null ? String(raw) : '')}
             onDraftChange={(v) => setDraft(row.id, v)}

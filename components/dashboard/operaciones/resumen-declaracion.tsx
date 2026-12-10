@@ -22,7 +22,15 @@ import { DISPLAY, MONO } from '../constants'
 import { Card } from '../ui'
 import { read612 } from './calc-612'
 import { type Json, money, num, percent, subObject } from './calc-read'
-import { ISR_626_SIN_SALDO_A_FAVOR, InfoHint, readIsr626 } from './isr-626'
+import { type BreakdownSpec, BreakdownTooltip } from './calc-breakdown'
+import {
+  ISR_626_SIN_SALDO_A_FAVOR,
+  InfoHint,
+  ingresosBreakdown626,
+  isrCargoBreakdown,
+  isrCausadoBreakdown626,
+  readIsr626,
+} from './isr-626'
 import { REGIMEN_612, InlineNotice } from './parts-612'
 
 /* -------------------------------------------------------------------------- */
@@ -86,6 +94,8 @@ interface Resumen {
   etiquetaRetenido?: string
   /** 626: las retenciones superan al ISR causado; el ISR del mes se presenta en 0 (sin saldo a favor). */
   isrSinSaldoAFavor?: boolean
+  /** 626: IVA a favor del periodo (positivo). No se resta del ISR ni del total a pagar. */
+  ivaFavor?: number | null
 }
 
 /**
@@ -140,23 +150,33 @@ function readResumen626(calc: DeclarationCalculations | null, generalTotal: Mone
   // El ISR a cargo se netea aquí (nunca negativo): ver readIsr626 para las filas viejas.
   const isr626 = readIsr626(isr)
   const isrCargo = isr626.cargo
-  const ivaPagar = num(iva, ['totalIVA'])
+  // `totalIVA` viene con signo (negativo = a favor). Lo que se paga es solo la parte positiva: el
+  // backend guarda TotalDeclaration = ISR a cargo + IVA a cargo, sin restar el IVA a favor.
+  const totalIva = num(iva, ['totalIVA'])
+  const ivaPagar = totalIva == null ? null : Math.max(totalIva, 0)
+  const ivaFavor = totalIva == null ? null : Math.max(-totalIva, 0)
+  const trasladado16 = num(iva, ['totalTaxe16'])
+  const trasladado8 = num(iva, ['totalTaxe8'])
 
   return {
     ingresos,
     // En RESICO no hay deducciones autorizadas por gasto: solo se muestra si el
     // motor devolvió algo.
     egresos: num(isr, ['expensesSubtotalAutorized', 'expensesAccumulatedsTotal']),
-    ivaTrasladado: num(iva, ['totalTaxe16']),
+    // 16% + 8%: antes solo se mostraba el 16% y la resta de IVA neto no cuadraba.
+    ivaTrasladado: trasladado16 == null && trasladado8 == null ? null : (trasladado16 ?? 0) + (trasladado8 ?? 0),
     ivaAcreditable: num(iva, ['totalIvaCreditable']),
-    ivaRetenido: null,
-    ivaSaldoPrevio: null,
+    // El IVA neto del 626 también descuenta lo retenido y el saldo a favor de periodos anteriores.
+    ivaRetenido: iva ? (num(iva, ['totalIvaRetained']) ?? 0) : null,
+    ivaSaldoPrevio: iva ? (num(iva, ['IVAMonthsPrev']) ?? 0) : null,
     ivaDefinitiva: false,
+    etiquetaRetenido: 'IVA retenido',
     isrCausado: isr626.causado,
     isrRetenciones: isr626.retenciones,
     isrCargo,
     isrSinSaldoAFavor: isr626.sinSaldoAFavor,
     ivaPagar,
+    ivaFavor,
     tasaIsr: num(isr, ['ISR.porcentage']),
     total: totalAPagar(generalTotal, isrCargo, ivaPagar),
   }
@@ -336,7 +356,7 @@ function daysAgo(iso: string | null): number | null {
 /*  Piezas de UI                                                               */
 /* -------------------------------------------------------------------------- */
 
-function Metric({ label, value }: { label: string; value: string }) {
+function Metric({ label, value, hover }: { label: string; value: string; hover?: BreakdownSpec | null }) {
   return (
     <div
       className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl"
@@ -346,7 +366,7 @@ function Metric({ label, value }: { label: string; value: string }) {
         {label}
       </span>
       <span className="text-[14px] font-extrabold whitespace-nowrap" style={{ ...MONO, color: 'var(--ink-900)' }}>
-        {value}
+        <BreakdownTooltip spec={hover}>{value}</BreakdownTooltip>
       </span>
     </div>
   )
@@ -401,6 +421,7 @@ function StepRow({
   value,
   last,
   info,
+  hover,
 }: {
   index: number
   title: string
@@ -410,6 +431,8 @@ function StepRow({
   last: boolean
   /** Aviso con ⓘ junto al valor (ej. 626 sin saldo a favor). */
   info?: string
+  /** Desglose al pasar el cursor sobre el valor ("cómo se calculó"). */
+  hover?: BreakdownSpec | null
 }) {
   return (
     <div
@@ -434,7 +457,7 @@ function StepRow({
         </div>
       </div>
       <div className="text-[14px] font-extrabold whitespace-nowrap" style={{ ...MONO, color: 'var(--sky)' }}>
-        {value}
+        <BreakdownTooltip spec={hover}>{value}</BreakdownTooltip>
         {info && <InfoHint text={info} />}
       </div>
     </div>
@@ -474,6 +497,23 @@ export const ResumenDeclaracion = memo(function ResumenDeclaracion({ declaration
   const presentadaHace = daysAgo(general?.submittedAt ?? null)
   const fmt = (n: number | null) => (n == null ? '—' : money(n))
   const sinIva = calc?.ivaNoAplica === true
+  const is626 = satCode === '626'
+  const isrJson = (calc?.isr ?? null) as Json | null
+  const ivaJson = (calc?.iva ?? null) as Json | null
+  // Desgloses del hover. null = sin datos suficientes: se pinta el valor sin subrayado.
+  const hoverIngresos = is626 ? ingresosBreakdown626({ iva: ivaJson, ingresos: r.ingresos, cfdis }) : null
+  const hoverCausado = is626 ? isrCausadoBreakdown626({ ingresos: r.ingresos, causado: r.isrCausado, isr: isrJson }) : null
+  const hoverCargo = isrCargoBreakdown({
+    causado: r.isrCausado,
+    retenciones: r.isrRetenciones,
+    cargo: r.isrCargo,
+    pagosPrevios: r.isrPagosPrevios,
+    sinSaldoAFavor: r.isrSinSaldoAFavor,
+  })
+  const ivaAFavor = (r.ivaFavor ?? 0) > 0
+  // Numeración de pasos: el 626 agrega "ISR causado" antes del ISR a cargo.
+  const conPasoCausado = hoverCausado != null
+  const paso = conPasoCausado ? 1 : 0
 
   if (loading) {
     return (
@@ -518,12 +558,17 @@ export const ResumenDeclaracion = memo(function ResumenDeclaracion({ declaration
 
         {/* Cifras del periodo */}
         <div className="grid gap-2.5 sm:grid-cols-2">
-          <Metric label="Ingresos del periodo" value={fmt(r.ingresos)} />
+          <Metric label="Ingresos del periodo" value={fmt(r.ingresos)} hover={hoverIngresos} />
           <Metric label="Egresos deducibles" value={fmt(r.egresos)} />
           {!sinIva && <Metric label="IVA trasladado" value={fmt(r.ivaTrasladado)} />}
           {!sinIva && <Metric label="IVA acreditable" value={fmt(r.ivaAcreditable)} />}
-          <Metric label="ISR calculado" value={fmt(r.isrCargo)} />
-          {!sinIva && <Metric label="IVA a pagar" value={fmt(r.ivaPagar)} />}
+          <Metric label="ISR calculado" value={fmt(r.isrCargo)} hover={hoverCargo} />
+          {!sinIva && (
+            <Metric
+              label={ivaAFavor ? 'IVA a favor' : 'IVA a pagar'}
+              value={fmt(ivaAFavor ? (r.ivaFavor ?? null) : r.ivaPagar)}
+            />
+          )}
         </div>
         {sinIva && <InlineNotice>{leyendaIvaNoAplicaContador(calc?.ivaNoAplicaActividad)}</InlineNotice>}
 
@@ -612,8 +657,19 @@ export const ResumenDeclaracion = memo(function ResumenDeclaracion({ declaration
                 }
                 last={false}
               />
+              {conPasoCausado && (
+                <StepRow
+                  index={2}
+                  title="ISR causado"
+                  formula={`Ingresos × tasa del tramo (art. 113-E LISR)${r.tasaIsr != null ? ` · tasa ${percent(r.tasaIsr)}` : ''}`}
+                  operands={`${fmt(r.ingresos)} × ${r.tasaIsr != null ? percent(r.tasaIsr) : '—'}`}
+                  value={fmt(r.isrCausado)}
+                  hover={hoverCausado}
+                  last={false}
+                />
+              )}
               <StepRow
-                index={2}
+                index={2 + paso}
                 title="ISR a cargo"
                 formula={`ISR causado${r.isrPagosPrevios !== undefined ? ' − pagos provisionales anteriores' : ''} − retenciones${r.tasaIsr != null ? ` · tasa ${percent(r.tasaIsr)}` : ''}`}
                 operands={
@@ -623,24 +679,26 @@ export const ResumenDeclaracion = memo(function ResumenDeclaracion({ declaration
                 }
                 value={fmt(r.isrCargo)}
                 info={r.isrSinSaldoAFavor ? ISR_626_SIN_SALDO_A_FAVOR : undefined}
+                hover={hoverCargo}
                 last={false}
               />
               {!sinIva && (
               <StepRow
-                index={3}
-                title={r.ivaDefinitiva ? 'IVA a cargo (pago definitivo)' : 'IVA neto'}
+                index={3 + paso}
+                title={r.ivaDefinitiva ? 'IVA a cargo (pago definitivo)' : ivaAFavor ? 'IVA neto (a favor)' : 'IVA neto'}
                 formula={ivaFormula(r)}
                 operands={ivaOperands(r, fmt)}
-                value={fmt(r.ivaPagar)}
+                value={fmt(ivaAFavor ? (r.ivaFavor ?? null) : r.ivaPagar)}
                 last={false}
               />
               )}
               <StepRow
-                index={sinIva ? 3 : 4}
+                index={(sinIva ? 3 : 4) + paso}
                 title="Total a pagar"
                 formula={sinIva ? 'ISR a cargo' : 'ISR a cargo + IVA a pagar'}
                 operands={sinIva ? fmt(r.isrCargo) : `${fmt(r.isrCargo)} + ${fmt(r.ivaPagar)}`}
                 value={fmt(r.total)}
+                info={is626 && !sinIva ? 'ISR a cargo + IVA a cargo. El IVA a favor no se resta del ISR ni del total.' : undefined}
                 last
               />
             </div>
