@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { DISPLAY, MONO } from '../constants'
 import { Divider } from '../ui'
@@ -22,8 +22,39 @@ export function DeclarationYearGroups<T>({ groups, getKey, renderItem }: Props<T
       return next
     })
 
+  const allOpen = groups.every((g) => !collapsed.has(g.year))
+  const allClosed = groups.every((g) => collapsed.has(g.year))
+  const barBtn = 'inline-flex items-center gap-1.5 text-[12px] font-bold transition hover:opacity-90 disabled:opacity-40 disabled:cursor-default'
+
   return (
     <div>
+      {groups.length > 1 && (
+        <>
+          <div className="flex items-center justify-end gap-4 px-5 py-2">
+            <button
+              type="button"
+              onClick={() => setCollapsed(new Set())}
+              disabled={allOpen}
+              className={barBtn}
+              style={{ color: 'var(--ink-700)' }}
+            >
+              <ChevronsUpDown size={14} />
+              Desplegar todos
+            </button>
+            <button
+              type="button"
+              onClick={() => setCollapsed(new Set(groups.map((g) => g.year)))}
+              disabled={allClosed}
+              className={barBtn}
+              style={{ color: 'var(--ink-700)' }}
+            >
+              <ChevronsDownUp size={14} />
+              Contraer todos
+            </button>
+          </div>
+          <Divider />
+        </>
+      )}
       {groups.map((g, gi) => {
         const open = !collapsed.has(g.year)
         const Chevron = open ? ChevronDown : ChevronRight

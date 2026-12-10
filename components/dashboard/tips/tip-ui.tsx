@@ -42,7 +42,8 @@ export function severityLabel(severity: TipSeverity): string {
 export const MXN = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
 
 export function formatDate(iso: string): string {
-  const d = new Date(iso)
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+  const d = ymd ? new Date(+ymd[1], +ymd[2] - 1, +ymd[3]) : new Date(iso)
   if (Number.isNaN(d.getTime())) return iso
   return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })
 }
