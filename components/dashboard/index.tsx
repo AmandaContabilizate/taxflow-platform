@@ -153,6 +153,9 @@ export default function Dashboard({ fullName, email, rfc, role, permissions, use
 
   useEffect(() => {
     if (isScreen(fromUrl)) return
+    // En la hidratación `fromUrl` sale vacío (snapshot de servidor) aunque la URL ya traiga `s`: sin esta
+    // revisión se pisaba un deep link (p. ej. abrir "Solicitar descarga" en otra pestaña) con la pantalla guardada.
+    if (isScreen(new URLSearchParams(window.location.search).get('s'))) return
     const saved = localStorage.getItem('dashboard-screen')
     if (isScreen(saved) && saved !== 'home') setParams({ s: saved }, { replace: true })
   }, [fromUrl, setParams])
