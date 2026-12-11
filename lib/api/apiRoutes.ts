@@ -141,6 +141,12 @@ export const API_ROUTES = {
     VALIDATE: "/validate",
     /** POST auth (Identity). Re-emite el access token (sliding expiration) con un JWT aún válido. */
     REFRESH: "/refresh",
+    /**
+     * POST auth (Identity), anonimo. Canjea el `?code=` de un solo uso del callback del login externo
+     * (Google/Facebook/Apple, SSO de partners) por el JWT: `{ code }` → `{ token, expiresAt }`. El back lo
+     * manda en vez de `?token=` porque el JWT del Administrador rebasa el límite de URL (431).
+     */
+    EXTERNAL_EXCHANGE: "/external-exchange",
     /** POST auth (Identity), anonimo. Desactiva la cuenta (isActive = 0) validando email + password. */
     DELETE_ACCOUNT: "/delete-account",
   },
