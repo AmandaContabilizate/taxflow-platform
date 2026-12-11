@@ -87,6 +87,8 @@ export type Screen =
   | 'actividades-pendientes'
   // Monitor de solicitudes de descarga SAT/Fispal (solo Developer)
   | 'monitor-descargas'
+  // Descarga SAT puntual por RFC y rango (facturas/retenciones), con historial de quién la pidió
+  | 'descarga-especial'
 
 export type RoleKey =
   | 'guest'

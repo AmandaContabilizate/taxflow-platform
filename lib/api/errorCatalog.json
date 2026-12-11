@@ -450,5 +450,13 @@
   "EMAIL_CHANGE_REQUIRES_VERIFICATION": {
     "es": "Para cambiar tu correo confirma el nuevo con el código que te enviamos.",
     "en": "To change your email, confirm the new one with the code we sent you."
+  },
+  "INVALID_RFC_FORMAT": {
+    "es": "El RFC no tiene un formato válido. Revisa que esté completo (12 o 13 caracteres).",
+    "en": "The RFC format is not valid."
+  },
+  "NO_VALID_CREDENTIAL": {
+    "es": "El contribuyente no tiene CIEC válida ni e.firma vigente; sin ellas no se puede pedir la descarga al SAT.",
+    "en": "The taxpayer has no valid CIEC or active e.firma."
   }
 }

@@ -917,6 +917,16 @@ export const API_ROUTES = {
     EXPORT: (query: string) => `/export${query ? `?${query}` : ""}`,
     HISTORY: (id: number) => `/${id}/history`,
   },
+  // apiType "special_downloads". Policy Operaciones.RunSpecialDownload. LIST arma page/pageSize y `q` (RFC) opcional.
+  SPECIAL_DOWNLOADS: {
+    TAXPAYER: (rfc: string) => `/taxpayer/${encodeURIComponent(rfc)}`,
+    CREATE: "",
+    LIST: (p: { q?: string; page: number; pageSize: number }) => {
+      const qs = new URLSearchParams({ page: String(p.page), pageSize: String(p.pageSize) });
+      if (p.q) qs.set("q", p.q);
+      return `?${qs.toString()}`;
+    },
+  },
   // apiType "fixed_assets" (Procedures). Activos fijos del 612: catálogo de tipos, lista del
   // contribuyente (con su origen en la declaración), alta manual, cambios (tipo, estatus, descripción)
   // y baja (venta o pérdida): POST crea o corrige la baja, DELETE la revierte (vuelve a Confirmado).
