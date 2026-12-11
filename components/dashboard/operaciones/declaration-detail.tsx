@@ -37,6 +37,7 @@ import { ComprobantesTab } from './comprobantes-tab'
 import { DeclarationHistory } from './declaration-history'
 import type { ResendMessage } from './declaration-modals'
 import { DescargarArchivosSatBtn } from './descargar-archivos-sat-btn'
+import { SolicitarDescargaLink } from './solicitar-descarga-link'
 import { DescargasSatStatus } from './descargas-sat-status'
 import { REGIMEN_612 } from './parts-612'
 import { RecalcSeconds } from './recalc-seconds'
@@ -611,10 +612,17 @@ export function DeclarationDetail({ declaration: d, onBack, currentUser }: Props
               igual que antes. */}
           {!soloConsulta && !(general == null && generalError) && (
             <div className="flex flex-col gap-1">
-              <DescargarArchivosSatBtn
-                declarationId={d.declarationId}
-                onEncolada={invalidateDownloadStatus}
-              />
+              <div className="flex flex-wrap items-start gap-2">
+                <DescargarArchivosSatBtn
+                  declarationId={d.declarationId}
+                  onEncolada={invalidateDownloadStatus}
+                />
+                <SolicitarDescargaLink
+                  rfc={rfc}
+                  fiscalYear={ejercicio}
+                  periodValueId={general?.periodValueId}
+                />
+              </div>
               <DescargasSatStatus
                 declarationId={d.declarationId}
                 periodValueId={general?.periodValueId ?? null}

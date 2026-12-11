@@ -1,7 +1,7 @@
 'use client'
 
 import { Download, Loader2, Search } from 'lucide-react'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createSpecialDownload } from '@/features/specialDownloads/actions/createSpecialDownload.action'
 import { getSpecialDownloadTaxpayer } from '@/features/specialDownloads/actions/getSpecialDownloadTaxpayer.action'
 import { useInvalidateSpecialDownloads } from '@/features/specialDownloads/hooks/useSpecialDownloadQueries'
@@ -22,6 +22,7 @@ import { Badge, Card } from '../ui'
 import { useUrlState } from '../url-state'
 import { ConfirmSpecialDownloadModal, type SpecialDownloadSummary } from './confirm-modal'
 import { todayMx } from './dates'
+import { CLEAR_PREFILL_PATCH, readSpecialDownloadPrefill } from './prefill'
 
 type RfcCheck =
   | { status: 'idle' }
@@ -67,13 +68,15 @@ function CheckOption({
 }
 
 export function SpecialDownloadForm() {
-  const { setParams } = useUrlState()
+  const { params, setParams } = useUrlState()
   const invalidateHistory = useInvalidateSpecialDownloads()
 
-  const [rfcInput, setRfcInput] = useState('')
+  // Precarga que manda otra pantalla (p. ej. "Solicitar descarga" del detalle de declaración).
+  const [prefill] = useState(() => readSpecialDownloadPrefill(params))
+  const [rfcInput, setRfcInput] = useState(prefill.rfc)
   const [check, setCheck] = useState<RfcCheck>({ status: 'idle' })
-  const [startDate, setStartDate] = useState('')
-  const [endDate, setEndDate] = useState('')
+  const [startDate, setStartDate] = useState(prefill.startDate)
+  const [endDate, setEndDate] = useState(prefill.endDate)
   const [invoiceTypes, setInvoiceTypes] = useState<SpecialDownloadInvoiceType[]>([])
   const [directions, setDirections] = useState<SpecialDownloadDirection[]>([])
   const [confirming, setConfirming] = useState(false)
@@ -93,6 +96,13 @@ export function SpecialDownloadForm() {
     if (requestId !== checkRequest.current) return
     setCheck(res.success ? { status: 'done', taxpayer: res.value } : { status: 'error', message: res.error.message })
   }, [])
+
+  // Con precarga, valida el RFC de una vez y quita los parámetros de la URL para que un refresh no la repita.
+  useEffect(() => {
+    if (!prefill.rfc && !prefill.startDate && !prefill.endDate) return
+    setParams(CLEAR_PREFILL_PATCH, { replace: true })
+    if (RFC_PATTERN.test(prefill.rfc)) void validateRfc(prefill.rfc)
+  }, [prefill, setParams, validateRfc])
 
   const onRfcChange = (value: string) => {
     checkRequest.current++
