@@ -71,6 +71,8 @@ export const API_BASE_URLS = {
   user_notifications: `${BASE_PROCEDURES}/v1/user-notifications`,
   // Monitor de descargas SAT (solo Developer). Sin /SQLServer.
   download_monitor: `${BASE_PROCEDURES}/download-monitor`,
+  // Descarga especial (staff): solicitud puntual por RFC y rango + historial. Procedures, sin /SQLServer.
+  special_downloads: `${BASE_PROCEDURES}/special-downloads`,
   // Cancelación comercial (gerencia de ventas): motivos, cancelar y reactivar declaraciones
   // viven en Procedures; búsqueda, listado del RFC e historial en Reports. Sin /SQLServer.
   cancellations: `${BASE_PROCEDURES}/cancellations`,
