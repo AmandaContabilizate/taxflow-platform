@@ -76,6 +76,7 @@ import {
   ReglasDeducibilidadScreen,
   TipsFiscalesScreen,
   ActividadesPendientesScreen,
+  DescargaEspecialScreen,
   RegularizacionesScreen,
   RenovacionesScreen,
   RolesScreen,
@@ -114,6 +115,7 @@ const WIDE_SCREENS = new Set<Screen>([
   'roles',
   'reglas-deducibilidad',
   'actividades-pendientes',
+  'descarga-especial',
   'plan',
   'home',
   'vista-fiscal',
@@ -584,6 +586,9 @@ function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, o
     }
     if (screen === 'actividades-pendientes') {
       return <ActividadesPendientesScreen permissions={permissions} />;
+    }
+    if (screen === 'descarga-especial') {
+      return <DescargaEspecialScreen />;
     }
     if (screen === 'marketing' || screen === 'notificaciones') {
       return <NotificacionesScreen />;

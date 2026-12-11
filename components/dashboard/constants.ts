@@ -14,6 +14,7 @@ import {
   FilePlus,
   FilePlus2,
   FileText,
+  Download,
   FolderLock,
   Gem,
   HelpCircle,
@@ -132,6 +133,10 @@ export const TITLES: Record<Screen, [string, string]> = {
   'actividades-pendientes': [
     'Actividades pendientes',
     'Contribuyentes con regímenes de baja sin actividades o actividades sin régimen',
+  ],
+  'descarga-especial': [
+    'Descarga especial',
+    'Pide al SAT facturas o retenciones de un RFC en un rango de fechas y revisa quién las solicitó',
   ],
 }
 
@@ -470,6 +475,12 @@ const MONITOR_DESCARGAS_ITEM: NavDef = {
   Icon: CloudDownload,
   hint: 'Descargas SAT por estatus',
 }
+const DESCARGA_ESPECIAL_ITEM: NavDef = {
+  id: 'descarga-especial',
+  label: 'Descarga especial',
+  Icon: Download,
+  hint: 'Descarga SAT puntual por RFC y rango',
+}
 const MARKETING_ITEM: NavDef = NOTIFICACIONES_ITEM
 
 export const ROLE_NAV: Record<RoleKey, NavDef[]> = {
@@ -639,6 +650,7 @@ export const MASTER_NAV_SECTIONS: NavSection[] = [
       REGLAS_DEDUCIBILIDAD_ITEM,
       TIPS_FISCALES_ITEM,
       ACTIVIDADES_PENDIENTES_ITEM,
+      DESCARGA_ESPECIAL_ITEM,
     ],
   },
   {
@@ -770,6 +782,7 @@ export const MODULE_CLAIMS: Record<string, string[]> = {
   // Bandeja global (sin alcance de cartera) del Gerente de Operaciones. Asignar desde ahí abre el modal
   // de Mis clientes, que además exige AccountingManager.GetRegimeActivities.
   'actividades-pendientes': ['Operaciones.ReadActividadesPendientes'],
+  'descarga-especial': ['Operaciones.RunSpecialDownload'],
   // Monitor de descargas SAT: claim sembrado SOLO al rol Developer (ni Administrator lo trae).
   'monitor-descargas': ['Developer.ReadDownloadMonitor'],
   // Carga y avance por contador; solo gerencia de contabilidad (y superusuarios).
