@@ -7,6 +7,7 @@ import { DISPLAY } from '../constants'
 import { Badge, Card, Divider, Pill } from '../ui'
 import { DeclarationYearGroups } from './declaration-year-groups'
 import { groupByYearAndRegime } from './group-declarations'
+import { SequenceHoldNote } from './sequence-hold-note'
 import {
   DeclarationFilters,
   HeroTile,
@@ -19,9 +20,11 @@ import {
   withoutUnknownStatus,
 } from './parts'
 
-const BADGE: Record<FuturePlanBadge, { kind: 'brand' | 'default'; label: string }> = {
+const BADGE: Record<FuturePlanBadge, { kind: 'brand' | 'default' | 'amber'; label: string }> = {
   Siguiente: { kind: 'brand', label: 'Siguiente' },
   Programada: { kind: 'default', label: 'Programada' },
+  // Modo secuencial 612: la futura espera a que se regularice el pasado del régimen.
+  EnEspera: { kind: 'amber', label: 'En espera' },
 }
 
 export function FuturoTab() {
@@ -110,9 +113,9 @@ export function FuturoTab() {
                       </div>
                       <Badge kind={badge.kind}>{badge.label}</Badge>
                     </div>
-
+                    <SequenceHoldNote hold={f.sequenceHold} allowBuyComplement />
                   </div>
-                  {!isNext && (
+                  {!isNext && f.badge !== 'EnEspera' && (
                     <span className="text-[12px] flex items-center gap-1" style={{ color: 'var(--ink-500)' }}>
                       <Lock size={12} /> Aún no inicia
                     </span>

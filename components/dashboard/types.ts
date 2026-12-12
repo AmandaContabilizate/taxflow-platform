@@ -87,6 +87,8 @@ export type Screen =
   | 'actividades-pendientes'
   // Monitor de solicitudes de descarga SAT/Fispal (solo Developer)
   | 'monitor-descargas'
+  // Simulador de STG: fabrica acuse leído, línea de captura y pago para probar sin presentar ante el SAT
+  | 'simulador-stg'
 
 export type RoleKey =
   | 'guest'

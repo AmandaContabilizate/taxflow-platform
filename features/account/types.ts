@@ -34,6 +34,12 @@ export interface Plan {
    * regulariza. Se reenvía al backend como `regularizationDeclarationIds`.
    */
   declarationId?: number | null;
+  /**
+   * Solo en planes a futuro, con el modo secuencial 612 encendido: regímenes que el plan activaría para este
+   * contribuyente (plan ∩ sus activos). Sirve para avisar en el carrito que el plan incluye un régimen secuencial.
+   * null/undefined = el back no lo calculó.
+   */
+  targetRegimeIds?: number[] | null;
 }
 
 /**
@@ -49,6 +55,11 @@ export interface RegularizationPlan {
   taxRegimeName: string | null;
   satCode: string | null;
   plan: Plan | null;
+  /**
+   * El régimen se presenta en secuencia (hoy el 612): si el cliente compra 2 o más de este régimen tendrá que
+   * elegir, tras pagar, entre presentarlas de golpe o esperar a que cada mes se presente y pague.
+   */
+  requiresSequence?: boolean;
 }
 
 /**
@@ -79,6 +90,22 @@ export interface PlansCatalog {
   additionalProcedures: Plan[];
   regularizations: RegularizationPlan[];
   complementRegularizations: ComplementRegularizationPlan[];
+  /**
+   * Planes a futuro que hoy NO se pueden comprar, con el motivo (modo secuencial 612: un plan cuyo único régimen es
+   * secuencial no se vende mientras haya regularizaciones sin presentar). Van aparte de `futurePlans`.
+   */
+  blockedFuturePlans: BlockedPlan[];
+  /** Regímenes con presentación secuencial (el back lo manda vacío con la función apagada). */
+  sequentialRegimeIds: number[];
+}
+
+/** Un plan que no se puede comprar y por qué (espejo de `BlockedPlanDto`). */
+export interface BlockedPlan {
+  plan: Plan;
+  /** Código estable del back (p. ej. `FUTURE_BLOCKED_BY_PENDING_REGULARIZATION`). */
+  reasonCode: string;
+  /** Texto para el cliente. */
+  reason: string;
 }
 
 /** Catálogo vacío — útil como estado inicial y fallback. */
@@ -87,6 +114,8 @@ export const EMPTY_PLANS_CATALOG: PlansCatalog = {
   additionalProcedures: [],
   regularizations: [],
   complementRegularizations: [],
+  blockedFuturePlans: [],
+  sequentialRegimeIds: [],
 };
 
 /** Normaliza la respuesta del endpoint a un `PlansCatalog` con activos. */
@@ -103,6 +132,8 @@ export function toPlansCatalog(data: unknown): PlansCatalog {
       additionalProcedures: plans.filter((p) => p.productType === 1),
       regularizations: [],
       complementRegularizations: [],
+      blockedFuturePlans: [],
+      sequentialRegimeIds: [],
     };
   }
 
@@ -115,6 +146,12 @@ export function toPlansCatalog(data: unknown): PlansCatalog {
     additionalProcedures: onlyActive(obj.additionalProcedures),
     regularizations: withActivePlan<RegularizationPlan>(obj.regularizations),
     complementRegularizations: withActivePlan<ComplementRegularizationPlan>(obj.complementRegularizations),
+    blockedFuturePlans: Array.isArray(obj.blockedFuturePlans)
+      ? (obj.blockedFuturePlans as BlockedPlan[]).filter((b) => b?.plan?.isActive)
+      : [],
+    sequentialRegimeIds: Array.isArray(obj.sequentialRegimeIds)
+      ? (obj.sequentialRegimeIds as unknown[]).filter((n): n is number => typeof n === "number")
+      : [],
   };
 }
 
@@ -191,6 +228,35 @@ export interface SalePaymentInstructions {
   currency: string | null;
   spei: SpeiPaymentInstructions | null;
   oxxo: OxxoPaymentInstructions | null;
+}
+
+/** Modo secuencial 612: cómo presentar las regularizaciones de una venta (la elección es definitiva). */
+export type RegularizationMode = "Sequential" | "AllAtOnce";
+
+/** Un mes retenido en espera (estatus 20) de una compra sin elección. */
+export interface HeldRegularizationMonth {
+  declarationId: number;
+  fiscalYear: number;
+  month: number;
+}
+
+/** GET /api/sales/regularization-choice/pending — una fila por (venta, régimen) sin elección. */
+export interface PendingRegularizationChoice {
+  saleId: number;
+  taxpayerId: number;
+  rfc: string;
+  taxRegimeId: number;
+  taxRegimeName: string;
+  months: HeldRegularizationMonth[];
+}
+
+/** POST /api/sales/regularization-choice. */
+export interface RegularizationChoiceResult {
+  saleId: number;
+  taxRegimeId: number;
+  mode: RegularizationMode;
+  /** Meses que seguían en espera tras la elección (en "de golpe" ya son 0). */
+  heldDeclarations: number;
 }
 
 export interface RegisterSaleItem {

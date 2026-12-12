@@ -2,6 +2,7 @@ import { CheckCircle2, Download, FileText, MessageSquare } from 'lucide-react'
 import type { AllDeclarationItem, ClientDeclarationSubject } from '@/features/declarations/types'
 import { Badge } from '../ui'
 import { SatReadingButton } from './declaration-sat-reading'
+import { SequenceHoldNote } from './sequence-hold-note'
 import {
   declarationTypeLine,
   filingLabel,
@@ -59,6 +60,8 @@ export function TodasRow({ d, rfc, legalName, onComments, onViewDetail, taxpayer
         <div className="text-[12.5px] mt-0.5" style={{ color: 'var(--ink-500)' }}>
           {declarationTypeLine(d)}
         </div>
+        {/* taxpayerId solo viene en la vista espejo de staff: ahí no se ofrece comprar. */}
+        <SequenceHoldNote hold={d.sequenceHold} allowBuyComplement={!taxpayerId} />
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
         <button

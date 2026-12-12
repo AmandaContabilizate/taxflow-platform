@@ -10,6 +10,7 @@ import {
   Ban,
   ClipboardList,
   CloudDownload,
+  FlaskConical,
   DollarSign,
   FilePlus,
   FilePlus2,
@@ -128,6 +129,10 @@ export const TITLES: Record<Screen, [string, string]> = {
   'monitor-descargas': [
     'Monitor de descargas',
     'Descargas SAT en curso y las que cerraron en las últimas 24 horas, por estatus',
+  ],
+  'simulador-stg': [
+    'Simulador STG',
+    'Simula presentaciones, pagos y acuses del SAT en STG para probar sin presentar ante el SAT',
   ],
   'actividades-pendientes': [
     'Actividades pendientes',
@@ -470,6 +475,12 @@ const MONITOR_DESCARGAS_ITEM: NavDef = {
   Icon: CloudDownload,
   hint: 'Descargas SAT por estatus',
 }
+const SIMULADOR_STG_ITEM: NavDef = {
+  id: 'simulador-stg',
+  label: 'Simulador STG',
+  Icon: FlaskConical,
+  hint: 'Simula presentaciones y pagos sin tocar el SAT',
+}
 const MARKETING_ITEM: NavDef = NOTIFICACIONES_ITEM
 
 export const ROLE_NAV: Record<RoleKey, NavDef[]> = {
@@ -490,6 +501,7 @@ export const ROLE_NAV: Record<RoleKey, NavDef[]> = {
     ASIGNACIONES_ITEM,
     ROLES_ITEM,
     MONITOR_DESCARGAS_ITEM,
+    SIMULADOR_STG_ITEM,
   ],
   // Administración del negocio: ve TODOS los módulos del sistema.
   // Se llena debajo de MASTER_NAV_SECTIONS para derivarse del mapa maestro
@@ -661,7 +673,7 @@ export const MASTER_NAV_SECTIONS: NavSection[] = [
   {
     section: 'SISTEMA',
     // Partnership (CORS/llaves/logins) vive en MI EMPRESA; aquí ya no, o saldría dos veces.
-    items: [ROLES_ITEM, CATALOGOS_ITEM, CONFIGURACION_ITEM, MONITOR_DESCARGAS_ITEM],
+    items: [ROLES_ITEM, CATALOGOS_ITEM, CONFIGURACION_ITEM, MONITOR_DESCARGAS_ITEM, SIMULADOR_STG_ITEM],
   },
 ]
 
@@ -772,6 +784,9 @@ export const MODULE_CLAIMS: Record<string, string[]> = {
   'actividades-pendientes': ['Operaciones.ReadActividadesPendientes'],
   // Monitor de descargas SAT: claim sembrado SOLO al rol Developer (ni Administrator lo trae).
   'monitor-descargas': ['Developer.ReadDownloadMonitor'],
+  // Simulador de STG: el claim solo se asigna (Developer y Gerencia Contable) en bases que no son de producción, y el
+  // backend además falla cerrado por ambiente (404). Abre la pantalla.
+  'simulador-stg': ['Developer.UseStagingSimulator'],
   // Carga y avance por contador; solo gerencia de contabilidad (y superusuarios).
   'equipo-operaciones': ['GerenciaContable.ReadEquipoOperaciones'],
   // Hub de configuración: el menú abre con cualquiera; cada card/tab exige el suyo.

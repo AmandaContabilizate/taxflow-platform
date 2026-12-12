@@ -15,6 +15,7 @@ import { createPaymentSheet } from '@/features/account/actions/createPaymentShee
 import { getStripePublishableKey } from '@/features/account/actions/getStripePublishableKey.action'
 import { previewDiscountCode } from '@/features/account/actions/previewDiscountCode.action'
 import { registerSaleNew } from '@/features/account/actions/registerSaleNew.action'
+import { sequenceCartNotices } from '@/features/account/sequenceNotices'
 import { getReferralCreditBalance } from '@/features/referrals/actions/getReferralCreditBalance.action'
 import { useDiagnosticoEstado } from '@/features/diagnostico/hooks/useDiagnosticoEstado'
 import type { DiagnosticoEstadoCliente } from '@/features/diagnostico/types'
@@ -40,6 +41,7 @@ import { DISPLAY } from '../constants'
 import { isTutorialUiEvent } from '../tutorial/tutorial-dom'
 import { Badge, Btn } from '../ui'
 import { PaymentForm } from './payment-form'
+import { SequenceNotices, BlockedPlans } from './sequence-notices'
 import { SetupForm } from './setup-form'
 import {
   COMPLEMENT_REGULARIZATIONS_HELP,
@@ -249,6 +251,13 @@ export function PlanPickerModal({
   ].reduce((sum, p) => sum + priceForMode(p.price, paymentMode), 0)
   const total =
     (selectedPlan ? priceForMode(selectedPlan.price, paymentMode) : 0) + proceduresTotal + regsTotal
+
+  // Modo secuencial 612: avisos del carrito (varias regularizaciones del régimen, plan multirrégimen que lo incluye).
+  // Solo avisan; el backend es la autoridad. Los regímenes secuenciales los manda el back.
+  const seqNotices = useMemo(
+    () => sequenceCartNotices(catalog, regularizations.filter((r) => selectedDecls.has(r.declarationId)), selectedPlan),
+    [catalog, regularizations, selectedDecls, selectedPlan],
+  )
 
   // ===== Preview del código de descuento (misma regla que el backend) =====
   // Porcentaje: aplica si ALGÚN producto del carrito está ligado al código y
@@ -627,6 +636,7 @@ export function PlanPickerModal({
                     )
                   })}
                 </div>
+                <BlockedPlans items={catalog.blockedFuturePlans} />
               </div>
               )}
 
@@ -759,6 +769,7 @@ export function PlanPickerModal({
               className="flex-shrink-0 pt-4 flex flex-col gap-3"
               style={{ borderTop: '1px solid var(--border)' }}
             >
+              <SequenceNotices notices={seqNotices} />
               {error && (
                 <div
                   className="text-[12.5px] font-semibold px-3 py-2 rounded-xl"

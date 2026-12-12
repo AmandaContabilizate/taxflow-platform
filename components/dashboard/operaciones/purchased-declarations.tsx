@@ -34,6 +34,7 @@ import type { MouseEvent as ReactMouseEvent } from 'react'
 import { AccountantCell } from './accountant-cell'
 import { DeclarationDetail } from './declaration-detail'
 import { ForcePostButton, PostingReadinessIcon } from './posting-readiness'
+import { SequenceHoldIcon } from './sequence-hold-icon'
 import { ExportReportModal, type StatusOption } from './export-report-modal'
 
 export const MESES = [
@@ -1102,6 +1103,7 @@ function PurchasedTable({
                             </span>
                           )}
                           <PostingReadinessIcon readiness={d.postingReadiness} />
+                          <SequenceHoldIcon hold={d.sequenceHold} />
                         </td>
                         <td className="px-5 py-4 text-right">
                           <div className="inline-flex items-start justify-end gap-2">
