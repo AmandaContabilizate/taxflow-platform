@@ -7,6 +7,7 @@ import { DISPLAY, MONO } from '../constants'
 import { Card } from '../ui'
 import { type Json, money, percent, pick, subObject, toNumber } from './calc-read'
 import { Calculos612 } from './calculos-612'
+import { ISR_626_SIN_SALDO_A_FAVOR, InfoHint, readIsr626 } from './isr-626'
 import { REGIMEN_612 } from './parts-612'
 
 /* -------------------------------------------------------------------------- */
@@ -24,6 +25,10 @@ interface RowSpec {
   editable?: boolean
   /** Renglón de cierre del panel (se destaca). */
   total?: boolean
+  /** Valor calculado a partir del JSON, en vez de leer `keys` (ej. 626: ISR a cargo neteado). */
+  derive?: (data: Json | null) => number | null
+  /** Aviso con ⓘ junto al valor; null/undefined = sin aviso. */
+  note?: (data: Json | null) => string | null
 }
 
 // Los ingresos vienen en `iva` (REQ-005 C-2). La fusión con los de la raíz de `isr`
@@ -171,7 +176,15 @@ const ISR_626_TAX_ROWS: RowSpec[] = [
   { id: 'r626-isr-tasa', label: 'Tasa', keys: ['ISR.porcentage'], kind: 'percent' },
   { id: 'r626-isr-cau', label: 'ISR causado', keys: ['ISR.taxeBeforeRetentions'] },
   { id: 'r626-isr-ret', label: 'Retenciones de ISR', keys: ['ISR.isrRetentions'] },
-  { id: 'r626-isr-cargo', label: 'ISR a cargo', keys: ['ISR.retentionToPay'], total: true },
+  {
+    id: 'r626-isr-cargo',
+    label: 'ISR a cargo',
+    keys: ['ISR.retentionToPay'],
+    total: true,
+    // RESICO: nunca a favor. Las filas viejas guardaron abs(causado − retenido) en retentionToPay.
+    derive: (data) => readIsr626(data).cargo,
+    note: (data) => (readIsr626(data).sinSaldoAFavor ? ISR_626_SIN_SALDO_A_FAVOR : null),
+  },
 ]
 
 /**
@@ -220,6 +233,7 @@ function ValueRow({
   onDraftChange,
   last,
   total,
+  info,
 }: {
   label: string
   value: string
@@ -228,6 +242,7 @@ function ValueRow({
   onDraftChange?: (v: string) => void
   last: boolean
   total?: boolean
+  info?: string | null
 }) {
   return (
     <div
@@ -271,6 +286,7 @@ function ValueRow({
           style={{ ...MONO, color: 'var(--ink-900)' }}
         >
           {value}
+          {info && <InfoHint text={info} />}
         </div>
       )}
     </div>
@@ -331,9 +347,9 @@ const RowList = memo(function RowList({
   const values = useMemo(
     () =>
       rows.map((row) => {
-        const raw = toNumber(pick(data, row.keys))
+        const raw = row.derive ? row.derive(data) : toNumber(pick(data, row.keys))
         const value = raw == null ? '—' : row.kind === 'percent' ? percent(raw) : money(raw)
-        return { raw, value }
+        return { raw, value, info: row.note?.(data) ?? null }
       }),
     [rows, data],
   )
@@ -341,12 +357,13 @@ const RowList = memo(function RowList({
   return (
     <div>
       {rows.map((row, i) => {
-        const { raw, value } = values[i]
+        const { raw, value, info } = values[i]
         return (
           <ValueRow
             key={row.id}
             label={row.label}
             value={value}
+            info={info}
             editable={row.editable && !readOnly}
             draft={drafts[row.id] ?? (raw != null ? String(raw) : '')}
             onDraftChange={(v) => setDraft(row.id, v)}

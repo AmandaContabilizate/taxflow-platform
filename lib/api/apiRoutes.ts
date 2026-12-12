@@ -141,6 +141,12 @@ export const API_ROUTES = {
     VALIDATE: "/validate",
     /** POST auth (Identity). Re-emite el access token (sliding expiration) con un JWT aún válido. */
     REFRESH: "/refresh",
+    /**
+     * POST auth (Identity), anonimo. Canjea el `?code=` de un solo uso del callback del login externo
+     * (Google/Facebook/Apple, SSO de partners) por el JWT: `{ code }` → `{ token, expiresAt }`. El back lo
+     * manda en vez de `?token=` porque el JWT del Administrador rebasa el límite de URL (431).
+     */
+    EXTERNAL_EXCHANGE: "/external-exchange",
     /** POST auth (Identity), anonimo. Desactiva la cuenta (isActive = 0) validando email + password. */
     DELETE_ACCOUNT: "/delete-account",
   },
@@ -973,6 +979,16 @@ export const API_ROUTES = {
     // .xlsx binario, una hoja por estatus; sin resultados el back manda 400 EXPORT_NO_RESULTS.
     EXPORT: (query: string) => `/export${query ? `?${query}` : ""}`,
     HISTORY: (id: number) => `/${id}/history`,
+  },
+  // apiType "special_downloads". Policy Operaciones.RunSpecialDownload. LIST arma page/pageSize y `q` (RFC) opcional.
+  SPECIAL_DOWNLOADS: {
+    TAXPAYER: (rfc: string) => `/taxpayer/${encodeURIComponent(rfc)}`,
+    CREATE: "",
+    LIST: (p: { q?: string; page: number; pageSize: number }) => {
+      const qs = new URLSearchParams({ page: String(p.page), pageSize: String(p.pageSize) });
+      if (p.q) qs.set("q", p.q);
+      return `?${qs.toString()}`;
+    },
   },
   // apiType "fixed_assets" (Procedures). Activos fijos del 612: catálogo de tipos, lista del
   // contribuyente (con su origen en la declaración), alta manual, cambios (tipo, estatus, descripción)

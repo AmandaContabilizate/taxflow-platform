@@ -77,6 +77,7 @@ import {
   ReglasDeducibilidadScreen,
   TipsFiscalesScreen,
   ActividadesPendientesScreen,
+  DescargaEspecialScreen,
   RegularizacionesScreen,
   RenovacionesScreen,
   RolesScreen,
@@ -115,6 +116,7 @@ const WIDE_SCREENS = new Set<Screen>([
   'roles',
   'reglas-deducibilidad',
   'actividades-pendientes',
+  'descarga-especial',
   'plan',
   'home',
   'vista-fiscal',
@@ -152,6 +154,9 @@ export default function Dashboard({ fullName, email, rfc, role, permissions, use
 
   useEffect(() => {
     if (isScreen(fromUrl)) return
+    // En la hidratación `fromUrl` sale vacío (snapshot de servidor) aunque la URL ya traiga `s`: sin esta
+    // revisión se pisaba un deep link (p. ej. abrir "Solicitar descarga" en otra pestaña) con la pantalla guardada.
+    if (isScreen(new URLSearchParams(window.location.search).get('s'))) return
     const saved = localStorage.getItem('dashboard-screen')
     if (isScreen(saved) && saved !== 'home') setParams({ s: saved }, { replace: true })
   }, [fromUrl, setParams])
@@ -588,6 +593,9 @@ function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, o
     }
     if (screen === 'actividades-pendientes') {
       return <ActividadesPendientesScreen permissions={permissions} />;
+    }
+    if (screen === 'descarga-especial') {
+      return <DescargaEspecialScreen />;
     }
     if (screen === 'marketing' || screen === 'notificaciones') {
       return <NotificacionesScreen />;
