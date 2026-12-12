@@ -32,6 +32,7 @@ import {
   type PlansCatalog,
   type RegisterSaleItem,
 } from '@/features/account/types'
+import { sequenceCartNotices } from '@/features/account/sequenceNotices'
 import { getConstanciaEstadoVendedor } from '@/features/diagnostico/actions/getConstanciaEstadoVendedor.action'
 import { getDiagnosticoHistorial } from '@/features/diagnostico/actions/getDiagnosticoHistorial.action'
 import type { CsfEsperaEstado, DiagnosticoCorrida, DiagnosticoRobotIntento } from '@/features/diagnostico/types'
@@ -42,6 +43,7 @@ import {
   complementDetails,
   RegularizationSection,
 } from '../plan/regularization-section'
+import { BlockedPlans, SequenceNotices } from '../plan/sequence-notices'
 import { Badge, Btn } from '../ui'
 
 interface Props {
@@ -202,6 +204,12 @@ export function ArmarVentaModal({ isOpen, onClose, taxpayerId, rfc, legalName, o
   const regularizations = diagnostico === 'terminado' ? catalog.regularizations : []
   // Mismo candado que las regularizaciones: solo con el diagnóstico terminado.
   const complements = diagnostico === 'terminado' ? catalog.complementRegularizations : []
+
+  // Modo secuencial 612: avisos del carrito (el backend es la autoridad; aquí solo se anticipa).
+  const seqNotices = useMemo(
+    () => sequenceCartNotices(catalog, regularizations.filter((r) => selectedDecls.has(r.declarationId)), selectedPlan),
+    [catalog, regularizations, selectedDecls, selectedPlan],
+  )
 
   // Al cambiar de pestaña se suelta lo que no aplica en la otra (plan sin ese precio, trámites en
   // suscripción, regularizaciones sin precio en ese modo).
@@ -548,6 +556,7 @@ export function ArmarVentaModal({ isOpen, onClose, taxpayerId, rfc, legalName, o
                     })}
                   </div>
                 )}
+                <BlockedPlans items={catalog.blockedFuturePlans} />
               </section>
 
               {/* Trámites: solo en pago único, como en la app */}
@@ -652,6 +661,7 @@ export function ArmarVentaModal({ isOpen, onClose, taxpayerId, rfc, legalName, o
 
             {/* Pie fijo: cupón + total + acción */}
             <div className="shrink-0 pt-4 flex flex-col gap-3" style={{ borderTop: '1px solid var(--border)' }}>
+              <SequenceNotices notices={seqNotices} />
               {couponBlocks && preview && (
                 <div className="flex items-start gap-2 text-[12.5px] font-semibold px-3 py-2 rounded-xl" style={{ background: 'var(--coral-soft)', color: 'var(--violet-ink)' }}>
                   <AlertTriangle size={14} className="shrink-0 mt-0.5" />

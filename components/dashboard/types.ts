@@ -91,6 +91,8 @@ export type Screen =
   | 'monitor-descargas'
   // Descarga SAT puntual por RFC y rango (facturas/retenciones), con historial de quién la pidió
   | 'descarga-especial'
+  // Simulador de STG: fabrica acuse leído, línea de captura y pago para probar sin presentar ante el SAT
+  | 'simulador-stg'
 
 export type RoleKey =
   | 'guest'

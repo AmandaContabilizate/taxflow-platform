@@ -79,6 +79,8 @@ export const API_BASE_URLS = {
   download_monitor: `${BASE_PROCEDURES}/download-monitor`,
   // Descarga especial (staff): solicitud puntual por RFC y rango + historial. Procedures, sin /SQLServer.
   special_downloads: `${BASE_PROCEDURES}/special-downloads`,
+  // Simulador de STG (solo STG; en Producción responde 404). Procedures, sin /SQLServer.
+  staging_simulator: `${BASE_PROCEDURES}/staging-simulator`,
   // Cancelación comercial (gerencia de ventas): motivos, cancelar y reactivar declaraciones
   // viven en Procedures; búsqueda, listado del RFC e historial en Reports. Sin /SQLServer.
   cancellations: `${BASE_PROCEDURES}/cancellations`,

@@ -7,6 +7,7 @@ import { DISPLAY } from '../constants'
 import { Badge, Card, Divider, Pill } from '../ui'
 import { DeclarationYearGroups } from './declaration-year-groups'
 import { groupByYearAndRegime } from './group-declarations'
+import { SequenceHoldNote } from './sequence-hold-note'
 import {
   DeclarationFilters,
   TabEmpty,
@@ -23,6 +24,8 @@ const BADGE: Record<RegularizationBadge, { kind: 'brand' | 'amber' | 'coral'; la
   EnProceso: { kind: 'brand', label: 'En proceso' },
   NecesitaCorreccion: { kind: 'amber', label: 'Necesita corrección' },
   NoPresentada: { kind: 'coral', label: 'No presentada' },
+  // Modo secuencial 612: compró el mes pero espera a que el anterior se presente (y pague).
+  EnEspera: { kind: 'amber', label: 'En espera' },
 }
 
 export function RegularizacionesTab() {
@@ -133,6 +136,7 @@ export function RegularizacionesTab() {
                       <Badge kind={badge.kind}>{badge.label}</Badge>
                       {(m.complementNumber ?? 0) > 0 && <Badge>{filingLabel(m.complementNumber)}</Badge>}
                     </div>
+                    <SequenceHoldNote hold={m.sequenceHold} allowBuyComplement />
                   </div>
                 </div>
               )

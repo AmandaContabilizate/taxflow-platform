@@ -113,8 +113,29 @@ export function declarationDownloadErrorMessage(
   }
 }
 
+// --- Modo secuencial (régimen 612) ---
+/** Por qué una declaración en estatus 20 "En espera" todavía no avanza (`SequenceBlockReason` del back). */
+export type SequenceHoldReason =
+  | 'NoChoice'
+  | 'WaitingPreviousPresentation'
+  | 'WaitingComplement'
+  | 'WaitingAcknowledgmentRead'
+  | 'AcknowledgmentUnreadable'
+  | 'WaitingPayment'
+  | 'WaitingPaymentEvidence'
+  | 'PaymentOverdue'
+
+/** Motivo de espera; solo viene en estatus 20 (el back ya trae el texto listo para mostrar). */
+export interface SequenceHold {
+  reason: SequenceHoldReason | string
+  message: string
+  blockingDeclarationId?: number | null
+  blockingFiscalYear?: number | null
+  blockingMonth?: number | null
+}
+
 // --- Regularizaciones ---
-export type RegularizationBadge = 'NoPresentada' | 'NecesitaCorreccion' | 'EnProceso'
+export type RegularizationBadge = 'NoPresentada' | 'NecesitaCorreccion' | 'EnProceso' | 'EnEspera'
 
 export interface RegularizationMonth {
   declarationId: number
@@ -125,6 +146,8 @@ export interface RegularizationMonth {
   statusLabel: string
   isContracted: boolean
   badge: RegularizationBadge
+  /** Solo en estatus 20 (En espera). */
+  sequenceHold?: SequenceHold | null
   /** 0 = Normal; >0 = complementaria comprada (llega como mes contratado). */
   complementNumber?: number
   taxRegimeId?: number | null
@@ -142,7 +165,7 @@ export interface Regularizations {
 }
 
 // --- Plan a futuro ---
-export type FuturePlanBadge = 'Siguiente' | 'Programada'
+export type FuturePlanBadge = 'Siguiente' | 'Programada' | 'EnEspera'
 
 export interface FuturePlanItem {
   declarationId: number
@@ -152,6 +175,8 @@ export interface FuturePlanItem {
   statusId: number
   statusLabel: string
   badge: FuturePlanBadge
+  /** Solo en estatus 20 (En espera). */
+  sequenceHold?: SequenceHold | null
   taxRegimeId?: number | null
   regimeSatCode?: string | null
   regimeName?: string | null
@@ -188,6 +213,8 @@ export interface AllDeclarationItem {
   complementNumber?: number
   /** Complementarias del mismo periodo y régimen (el back nuevo lo manda; viejo: ausente). */
   complementCount?: number
+  /** Solo en estatus 20 (En espera). */
+  sequenceHold?: SequenceHold | null
 }
 
 export interface AllDeclarations {
@@ -850,6 +877,8 @@ export interface TaxpayerDeclarationItem {
   legalName?: string | null
   /** Semáforo de posteo; sólo viene en estatus 11 (PorPresentar). */
   postingReadiness?: PostingReadiness | null
+  /** Motivo de espera; solo viene en estatus 20 (En espera, modo secuencial 612). */
+  sequenceHold?: SequenceHold | null
   /** `Declaration.CreteAt`: alta de la fila; puede ser anterior a la compra (se reutilizan filas del scraper). */
   createdAt?: string | null
   /** `SaleDeclaration.AssignedAt` de la liga activa: cuándo se asignó la declaración a la venta. */

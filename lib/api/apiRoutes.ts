@@ -705,6 +705,10 @@ export const API_ROUTES = {
       `/payments?rfc=${encodeURIComponent(rfc)}&page=${page}&pageSize=${pageSize}`,
     // GET sales_procedures — instrucciones de pago (SPEI/OXXO) de una venta Open.
     PAYMENT_INSTRUCTIONS: (saleId: number) => `/payments/${saleId}/payment-instructions`,
+    // sales_procedures — modo secuencial 612: elección definitiva "esperar" / "de golpe" tras comprar.
+    // POST registra la elección (409 = ya elegida); GET lista las pendientes del usuario.
+    REGULARIZATION_CHOICE: "/regularization-choice",
+    REGULARIZATION_CHOICE_PENDING: "/regularization-choice/pending",
   },
   // GET classification_rules_admin — overrides de deducibilidad forzada (solo lectura, rol Admin).
   CLASSIFICATION_RULES_ADMIN: {
@@ -799,6 +803,10 @@ export const API_ROUTES = {
         periodMonth: undefined,
       })}`,
     UPLOAD_DOCUMENT: (declarationId: number) => `/${declarationId}/upload-document`,
+    // Comprobante de pago a mano (multipart, campo `file`): para periodos ≤2024 que el SAT no deja consultar. No cambia
+    // el estatus; marca la declaración como pagada y destraba la cadena del modo secuencial 612.
+    // Policy Contador.UpdateDeclaracionEstatus.
+    PAYMENT_RECEIPT: (declarationId: number) => `/${declarationId}/payment-receipt`,
     // Presentación autorizada (GO, claim Operaciones.ForcePostDeclaration): encola en su cola de
     // posteo aunque no cumpla pago/descargas/historial. El autorizador es el usuario del token.
     FORCE_POST: (declarationId: number) => `/${declarationId}/force-post`,
@@ -989,6 +997,19 @@ export const API_ROUTES = {
       if (p.q) qs.set("q", p.q);
       return `?${qs.toString()}`;
     },
+  },
+  // apiType "staging_simulator". Policy Developer.UseStagingSimulator + ambiente (404 si está apagado: Production o
+  // cadenas SQL "prod"). Fabrica acuse leído, línea de captura y pago para probar sin presentar ante el SAT.
+  STAGING_SIMULATOR: {
+    STATUS: "/status",
+    DECLARATIONS: (rfc: string, year?: number) =>
+      `/taxpayers/${encodeURIComponent(rfc)}/declarations${year ? `?year=${year}` : ""}`,
+    PRESENT: (id: number) => `/declarations/${id}/present`,
+    PAY: (id: number) => `/declarations/${id}/pay`,
+    UNPAID: (id: number) => `/declarations/${id}/unpaid`,
+    REVERT: (id: number) => `/declarations/${id}/revert`,
+    RELEASE: "/release",
+    WATCHER_DRY_RUN: "/watcher-dry-run",
   },
   // apiType "fixed_assets" (Procedures). Activos fijos del 612: catálogo de tipos, lista del
   // contribuyente (con su origen en la declaración), alta manual, cambios (tipo, estatus, descripción)
