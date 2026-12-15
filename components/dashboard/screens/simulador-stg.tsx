@@ -35,6 +35,7 @@ const REASON_LABEL: Record<string, string> = {
   WaitingComplement: 'Espera la complementaria del mes anterior',
   WaitingAcknowledgmentRead: 'Espera la lectura del acuse del mes anterior',
   AcknowledgmentUnreadable: 'Acuse del mes anterior ilegible (revisión del staff)',
+  WaitingFullAcknowledgment: 'Acuse del mes anterior es el de recibo (sin cifras del ISR): espera el acuse completo',
   WaitingPayment: 'Espera el pago del mes anterior',
   WaitingPaymentEvidence: 'Espera el comprobante de pago del mes anterior (≤2024)',
   PaymentOverdue: 'Línea de captura vencida sin pago: compra la complementaria',
@@ -440,7 +441,7 @@ function DeclarationRow({
           {!presented ? (
             '—'
           ) : d.acknowledgmentRead ? (
-            <Badge kind="brand">leído{d.hadBalanceDue ? ' · con saldo' : ' · sin saldo'}</Badge>
+            <Badge kind="brand">leído{d.hadBalanceDue ? ' · con saldo' : ' · sin saldo'}{d.acknowledgmentHasIsrFigures ? '' : ' · recibo corto'}</Badge>
           ) : d.acknowledgmentFailed ? (
             <Badge kind="danger">ilegible</Badge>
           ) : (
@@ -512,6 +513,7 @@ function PresentForm({
   const [lineDays, setLineDays] = useState('30')
   const [readable, setReadable] = useState(true)
   const [external, setExternal] = useState(false)
+  const [isrFigures, setIsrFigures] = useState(true)
 
   const due = Number(amountDue)
   const favor = Number(amountInFavor)
@@ -526,6 +528,7 @@ function PresentForm({
       captureLineValidDays: days,
       acknowledgmentReadable: readable,
       external,
+      isrFiguresIncluded: isrFigures,
     }
     void act(d, () => simulatePresentation(d.id, input))
   }
@@ -550,6 +553,9 @@ function PresentForm({
         </label>
         <label className="inline-flex items-center gap-1.5 text-[12px] font-semibold" style={{ color: 'var(--ink-700)' }}>
           <input type="checkbox" checked={external} onChange={(e) => setExternal(e.target.checked)} /> Presentada por fuera
+        </label>
+        <label className="inline-flex items-center gap-1.5 text-[12px] font-semibold" style={{ color: 'var(--ink-700)' }} title="Desmarcada simula el acuse de recibo corto del robot: sin ingresos ni deducciones, el mes siguiente espera el acuse completo">
+          <input type="checkbox" checked={isrFigures} onChange={(e) => setIsrFigures(e.target.checked)} disabled={!readable} /> Acuse completo (cifras del ISR)
         </label>
         <button type="button" onClick={submit} disabled={busy || invalid} className={btnClass} style={primaryBtn}>
           {busy ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />} Simular presentación

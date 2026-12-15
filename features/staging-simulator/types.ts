@@ -62,6 +62,8 @@ export interface SimulatedDeclaration {
   acknowledgmentRead: boolean
   acknowledgmentFailed: boolean
   hadBalanceDue: boolean
+  /** El acuse leído trae las cifras del ISR (acuse completo); sin ellas es el de recibo corto. */
+  acknowledgmentHasIsrFigures: boolean
   /** yyyy-MM-dd */
   paymentLineValidUntil: string | null
   gate: SimulatedGate | null
@@ -85,6 +87,8 @@ export interface SimulatePresentationInput {
   acknowledgmentReadable: boolean
   /** Presentada por fuera de la plataforma. */
   external: boolean
+  /** false = acuse de recibo corto del robot (sin cifras del ISR): el mes siguiente espera el acuse completo. */
+  isrFiguresIncluded: boolean
 }
 
 export interface SimulationResult {

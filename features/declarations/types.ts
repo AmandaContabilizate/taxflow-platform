@@ -121,6 +121,7 @@ export type SequenceHoldReason =
   | 'WaitingComplement'
   | 'WaitingAcknowledgmentRead'
   | 'AcknowledgmentUnreadable'
+  | 'WaitingFullAcknowledgment'
   | 'WaitingPayment'
   | 'WaitingPaymentEvidence'
   | 'PaymentOverdue'
