@@ -33,6 +33,8 @@ const STATUS_BADGE: Record<string, { kind: BadgeKind; label: string }> = {
   RegimeCancelled: { kind: 'coral', label: 'Régimen cancelado' },
   // Cancelación comercial por gerencia de ventas: no se trabaja ni se presenta; el crédito se perdió.
   CommercialCancelled: { kind: 'coral', label: 'Cancelada' },
+  // Modo secuencial 612: espera a que el mes anterior se presente (y pague). El motivo viaja en `sequenceHold`.
+  OnHold: { kind: 'amber', label: 'En espera' },
 }
 
 /** Etiqueta corta por Id de `Catalogs.StatusDeclaration`, para la bitácora (que solo trae Ids). */
@@ -56,6 +58,7 @@ const STATUS_LABEL_BY_ID: Record<number, string> = {
   17: 'Reabierta',
   18: 'Régimen cancelado',
   19: 'Cancelada',
+  20: 'En espera',
 }
 
 export function declarationStatusLabelById(statusId: number): string {

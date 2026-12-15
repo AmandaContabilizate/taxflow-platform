@@ -17,6 +17,7 @@ import { Sidebar } from './sidebar'
 import { HelpButton } from './tutorial/HelpButton'
 import { TutorialProvider } from './tutorial/TutorialProvider'
 import { PostLoginRedirect } from './post-login-redirect'
+import { RegularizationModeGate } from './regularization-mode-gate'
 import type { DashboardProps, Screen } from './types'
 import { useUrlState } from './url-state'
 import { SeasonalProvider } from '@/components/seasonal/SeasonalProvider'
@@ -36,6 +37,7 @@ import {
   DeclaracionesRechazadasScreen,
   DeclaracionesPorPresentarScreen,
   MonitorDescargasScreen,
+  SimuladorStgScreen,
   AsignacionesScreen,
   CodigosDescuentoScreen,
   ProductosScreen,
@@ -96,6 +98,7 @@ const WIDE_SCREENS = new Set<Screen>([
   'declaraciones-rechazadas',
   'declaraciones-por-presentar',
   'monitor-descargas',
+  'simulador-stg',
   'cancelaciones',
   'declaraciones-futuras',
   'ventas-por-activar',
@@ -239,6 +242,8 @@ export default function Dashboard({ fullName, email, rfc, role, permissions, use
       openMobileMenu={() => setMobileOpen(true)}
     >
       {isClient && <PostLoginRedirect go={go} />}
+      {/* Modo secuencial 612: diálogo no cerrable hasta que el cliente elija esperar / de golpe. */}
+      {isClient && <RegularizationModeGate />}
       <div
         className={`grid min-h-screen transition-all duration-300 ${sidebarCollapsed ? 'lg:grid-cols-[80px_1fr]' : 'lg:grid-cols-[260px_1fr]'}`}
         style={{ background: 'var(--background)', color: 'var(--foreground)' }}>
@@ -492,6 +497,10 @@ function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, o
     }
     if (screen === 'monitor-descargas') {
       return <MonitorDescargasScreen />
+    }
+    if (screen === 'simulador-stg') {
+      // La pantalla valida el claim por dentro (NoAccessState): `?s=simulador-stg` a mano no abre nada.
+      return <SimuladorStgScreen />
     }
     if (screen === 'cancelaciones') {
       // La pantalla valida los claims por dentro (NoAccessState): `?s=cancelaciones` a mano no abre nada.

@@ -6,6 +6,7 @@ import { MONO } from '../constants'
 import { Modal } from '../modal'
 import { Badge } from '../ui'
 import { getDeclarationDocumentsAction, type DeclarationDocumentItem } from '@/features/operations/actions/getDeclarationDocuments.action'
+import { registerPaymentReceiptAction } from '@/features/operations/actions/registerPaymentReceipt.action'
 import { uploadDeclarationDocumentAction } from '@/features/operations/actions/uploadDeclarationDocument.action'
 
 interface Props {
@@ -19,7 +20,8 @@ interface Props {
   onDocumentUploaded?: (statusId: number, statusLabel: string) => void
 }
 
-type DocType = 'Declaration' | 'PaymentLine'
+/** `PaymentReceipt` no es un documento más: va a otro endpoint, no cambia el estatus y marca la declaración como pagada. */
+type DocType = 'Declaration' | 'PaymentLine' | 'PaymentReceipt'
 
 export function DeclarationDocumentsModal({ open, onClose, declarationId, periodo, ejercicio, rfc, legalName, onDocumentUploaded }: Props) {
   const [loading, setLoading] = useState(false)
@@ -90,9 +92,20 @@ export function DeclarationDocumentsModal({ open, onClose, declarationId, period
     setSuccessMsg(null)
 
     const formData = new FormData()
-    formData.append('documentType', selectedType)
     formData.append('file', file)
 
+    if (selectedType === 'PaymentReceipt') {
+      const receipt = await registerPaymentReceiptAction(declarationId, formData)
+      setUploading(false)
+      if (receipt.success) {
+        setSuccessMsg('Comprobante de pago registrado. La declaración quedó como pagada; si es de un periodo secuencial (612), se revisa la liberación del mes siguiente.')
+        setFile(null)
+        if (fileInputRef.current) fileInputRef.current.value = ''
+      } else setErrorMsg(receipt.error.message)
+      return
+    }
+
+    formData.append('documentType', selectedType)
     const res = await uploadDeclarationDocumentAction(declarationId, formData)
     setUploading(false)
 
@@ -140,7 +153,7 @@ export function DeclarationDocumentsModal({ open, onClose, declarationId, period
 
         <div className="flex flex-col gap-2.5 pt-3 border-t" style={{ borderColor: 'var(--border)' }}>
           <div className="text-[11px] font-extrabold uppercase tracking-wide" style={{ color: 'var(--ink-500)' }}>Agregar Nuevo Documento</div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
               onClick={() => setSelectedType('Declaration')}
@@ -165,7 +178,25 @@ export function DeclarationDocumentsModal({ open, onClose, declarationId, period
             >
               💳 Línea de Captura
             </button>
+            <button
+              type="button"
+              onClick={() => setSelectedType('PaymentReceipt')}
+              title="Para periodos que el SAT no deja consultar (≤2024): marca la declaración como pagada. No cambia su estatus."
+              className="px-3 py-2 rounded-xl text-[12px] font-bold border text-center transition"
+              style={{
+                background: selectedType === 'PaymentReceipt' ? 'var(--nav-active-bg)' : 'var(--card)',
+                color: selectedType === 'PaymentReceipt' ? 'var(--nav-active-fg)' : 'var(--foreground)',
+                borderColor: selectedType === 'PaymentReceipt' ? 'transparent' : 'var(--border)',
+              }}
+            >
+              🧾 Comprobante de pago
+            </button>
           </div>
+          {selectedType === 'PaymentReceipt' && (
+            <div className="text-[11px]" style={{ color: 'var(--ink-500)' }}>
+              Solo para declaraciones ya presentadas. Marca la declaración como pagada sin cambiar su estatus.
+            </div>
+          )}
 
           <input ref={fileInputRef} type="file" accept=".pdf,application/pdf" onChange={handleFileChange} className="hidden" />
 
@@ -206,7 +237,11 @@ export function DeclarationDocumentsModal({ open, onClose, declarationId, period
               style={{ background: 'linear-gradient(135deg,#00D3A1 0%,#00AD87 100%)' }}
             >
               {uploading ? <Loader2 size={14} className="animate-spin" /> : <UploadCloud size={14} />}
-              {uploading ? 'Agregando…' : 'Agregar y Marcar Presentada'}
+              {uploading
+                ? 'Agregando…'
+                : selectedType === 'PaymentReceipt'
+                  ? 'Registrar Comprobante de Pago'
+                  : 'Agregar y Marcar Presentada'}
             </button>
           </div>
         </div>

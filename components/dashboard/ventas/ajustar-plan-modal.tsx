@@ -11,9 +11,10 @@ import {
 } from '@/components/ui/dialog'
 import { ajustarPlan, type AjustarPlanResult } from '@/features/account/actions/activarVentas.action'
 import { getPlans } from '@/features/account/actions/getPlans.action'
-import { formatMXN, periodLabel, type Plan } from '@/features/account/types'
+import { formatMXN, periodLabel, type BlockedPlan, type Plan } from '@/features/account/types'
 import type { VentaPorActivar } from '@/features/operations/types'
 import { DISPLAY } from '../constants'
+import { BlockedPlans } from '../plan/sequence-notices'
 import { Badge, Btn } from '../ui'
 
 interface Props {
@@ -47,6 +48,8 @@ function errorMessage(code: string | undefined, fallback: string): string {
  */
 export function AjustarPlanModal({ isOpen, onClose, venta, onDone }: Props) {
   const [plans, setPlans] = useState<Plan[]>([])
+  // Modo secuencial 612: planes que no se pueden cambiar a hoy (regularizaciones pendientes), con el motivo.
+  const [blocked, setBlocked] = useState<BlockedPlan[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [planId, setPlanId] = useState<number | null>(null)
@@ -67,8 +70,10 @@ export function AjustarPlanModal({ isOpen, onClose, venta, onDone }: Props) {
       // real del cliente, que es justo lo que hay que ofrecer aquí.
       const res = await getPlans(venta.rfc)
       if (cancelled) return
-      if (res.success) setPlans(res.value.futurePlans.filter((p) => !venta.planes.includes(p.name)))
-      else setLoadError(res.error.message)
+      if (res.success) {
+        setPlans(res.value.futurePlans.filter((p) => !venta.planes.includes(p.name)))
+        setBlocked(res.value.blockedFuturePlans.filter((b) => !venta.planes.includes(b.plan.name)))
+      } else setLoadError(res.error.message)
       setLoading(false)
     })()
     return () => {
@@ -196,6 +201,7 @@ export function AjustarPlanModal({ isOpen, onClose, venta, onDone }: Props) {
                   })}
                 </div>
               )}
+              <BlockedPlans items={blocked} />
             </div>
 
             <div className="shrink-0 pt-4 flex flex-col gap-3" style={{ borderTop: '1px solid var(--border)' }}>
