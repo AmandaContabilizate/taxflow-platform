@@ -1010,6 +1010,26 @@ export const API_ROUTES = {
     // POST · canje. Una sola vez por declaración (409 REGIME_CANCELLATION_ALREADY_REDEEMED).
     REDEEM: (declarationId: number) => `/${declarationId}/redeem`,
   },
+  // Modo de regularización 612 que SAC ve y cambia (apiType "regularization_modes"). Claims
+  // ServicioCliente.ReadRegularizationMode / ServicioCliente.ChangeRegularizationMode.
+  REGULARIZATION_MODES: {
+    // GET · maestro por venta y régimen con elección del cliente. mode = Sequential | AllAtOnce; onlyChanged = solo los que SAC cambió.
+    LIST: (p: { rfc?: string; mode?: string; onlyChanged?: boolean; page: number; pageSize: number }) => {
+      const qs = new URLSearchParams({ page: String(p.page), pageSize: String(p.pageSize) })
+      if (p.rfc) qs.set("rfc", p.rfc)
+      if (p.mode) qs.set("mode", p.mode)
+      if (p.onlyChanged) qs.set("onlyChanged", "true")
+      return `?${qs.toString()}`
+    },
+    // GET · seguimiento: ventas con meses en espera cuyo cliente aún no eligió (no se ejecutan; SAC no elige por él).
+    PENDING_CHOICES: (rfc?: string) => (rfc ? `/pending-choices?rfc=${encodeURIComponent(rfc)}` : "/pending-choices"),
+    // GET · historial de cambios de una venta y régimen (con el modo que eligió originalmente el cliente).
+    HISTORY: (saleId: number, taxRegimeId: number) => `/${saleId}/${taxRegimeId}/history`,
+    // GET · vista previa del cambio (no escribe): meses que se frenan, se sueltan o no se pueden tocar.
+    PREVIEW: (saleId: number, taxRegimeId: number, mode: string) => `/${saleId}/${taxRegimeId}/preview?mode=${encodeURIComponent(mode)}`,
+    // POST · `{ mode, reason }`. 403 = cambio apagado en el ambiente; 409 = el cliente no ha elegido o ya está en ese modo.
+    CHANGE: (saleId: number, taxRegimeId: number) => `/${saleId}/${taxRegimeId}/change`,
+  },
   // Baja lógica de contribuyente (Identity, origin/dev) extendida para gerencia comercial.
   // apiType "taxpayer_deactivation". Claims Contador.DeactivateTaxpayer o GerenciaComercial.CancelCliente.
   TAXPAYER_DEACTIVATION: {

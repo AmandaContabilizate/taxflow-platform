@@ -79,6 +79,8 @@ export const API_BASE_URLS = {
   cancellations_reports: `${BASE_REPORTS}/cancellations`,
   // Canje de SAC de declaraciones canceladas por baja de régimen (estatus 18). Procedures, sin /SQLServer.
   regime_cancellations: `${BASE_PROCEDURES}/regime-cancellations`,
+  // Modo de regularización 612 (SAC): maestro, seguimiento, historial, vista previa y cambio de modo. Procedures, sin /SQLServer.
+  regularization_modes: `${BASE_PROCEDURES}/regularization-modes`,
   // Baja/reactivación de contribuyente (Identity, TaxpayerDeactivationController): ruta base
   // `api/taxpayers/{id}/...` sin /SQLServer, distinta del TaxpayersController (`taxpayers`).
   taxpayer_deactivation: `${BASE_IDENTITY}/taxpayers`,
