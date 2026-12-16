@@ -27,6 +27,18 @@ export interface FiscalScoreError {
 // Error compartido por las acciones de declaraciones.
 export type DeclarationsError = FiscalScoreError
 
+// --- Límite del Recalcular completo (por declaración) ---
+
+/** GET recalculate/puede-ejecutar. Solo lectura; el POST revalida con la misma regla. */
+export interface RecalculateAvailability {
+  puedeRecalcular: boolean
+  horasEntreRecalculos: number
+  /** ISO 8601: inicio del último Recalcular completo dentro de la ventana. null si no hay. */
+  ultimoRecalculoUtc: string | null
+  /** ISO 8601: desde cuándo se puede volver a recalcular. null si no hay límite activo. */
+  disponibleDesdeUtc: string | null
+}
+
 // --- Descarga de archivos SAT bajo demanda (contador) ---
 
 /**
@@ -775,6 +787,8 @@ export interface ClientDeclarationInvoice {
   isIssued: boolean
   /** null = el clasificador todavia no la evaluo. */
   isDeductible: boolean | null
+  /** Conceptos con clave 01010101 en el CFDI (aviso de genéricos). Opcional hasta que el back lo envíe. */
+  genericConceptCount?: number
 }
 
 // --- Comentarios ---
