@@ -41,6 +41,7 @@ import { SolicitarDescargaLink } from './solicitar-descarga-link'
 import { DescargasSatStatus } from './descargas-sat-status'
 import { REGIMEN_612 } from './parts-612'
 import { RecalcSeconds } from './recalc-seconds'
+import { RecalcCooldownNotice } from './recalc-cooldown-notice'
 import { PRESENTED_CODES, declarationStatusBadge, fmtDate } from '../declaraciones/parts'
 import { DISPLAY, MONO } from '../constants'
 import { useHasPermission } from '../permissions'
@@ -588,7 +589,7 @@ export function DeclarationDetail({ declaration: d, onBack, currentUser }: Props
                 )
               }
               kind="ghost"
-              disabled={recalc.running || !recalc.ready}
+              disabled={recalc.running || !recalc.ready || !!recalc.cooldown}
               title={
                 recalc.ready
                   ? 'Vuelve a calcular ISR/IVA con los comprobantes del período'
@@ -678,6 +679,8 @@ export function DeclarationDetail({ declaration: d, onBack, currentUser }: Props
         </div>
       )}
 
+      {!soloConsulta && !cancelled && <RecalcCooldownNotice cooldown={recalc.cooldown} />}
+
       {es612 && pendienteRecalculo && !soloConsulta && (
         <div
           className="rounded-2xl px-4 py-3 flex items-center gap-3 flex-wrap text-[13px]"
@@ -691,7 +694,7 @@ export function DeclarationDetail({ declaration: d, onBack, currentUser }: Props
           <button
             type="button"
             onClick={startRecalc}
-            disabled={recalc.running || !recalc.ready}
+            disabled={recalc.running || !recalc.ready || !!recalc.cooldown}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[12.5px] font-bold transition hover:opacity-90 disabled:opacity-60"
             style={{ background: 'var(--card)', border: '1px solid var(--border-strong)', color: 'var(--foreground)' }}
           >
