@@ -13,7 +13,7 @@ const diaMexico = new Intl.DateTimeFormat('es-MX', {
   month: '2-digit',
 })
 
-function disponibleDesde(iso: string | null): string | null {
+export function disponibleDesde(iso: string | null): string | null {
   if (!iso) return null
   const fecha = new Date(iso)
   if (Number.isNaN(fecha.getTime())) return null
@@ -26,7 +26,7 @@ export function RecalcCooldownNotice({ cooldown }: { cooldown: RecalculateAvaila
   const desde = disponibleDesde(cooldown.disponibleDesdeUtc)
   return (
     <InlineNotice>
-      Para evitar costos excesivos en Claude, este contribuyente se puede recalcular cada{' '}
+      Para evitar costos excesivos en Claude, esta declaración solo se puede recalcular una vez cada{' '}
       {cooldown.horasEntreRecalculos} horas.
       {desde && <> Disponible a partir de las {desde}.</>}
     </InlineNotice>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { createFixedAsset } from '@/features/fixed-assets/actions/createFixedAsset.action'
+import { disponibleDesde } from '@/components/dashboard/operaciones/recalc-cooldown-notice'
 import { recalculateDeclaration } from '../actions/recalculateDeclaration.action'
 import { declarationKeys } from './declarationQueryKeys'
 import { useRecalcAvailability } from './useDeclarationQueries'
@@ -52,6 +53,19 @@ export function useRecalculation(
       : null
   const cooldownRef = useRef(cooldown)
   cooldownRef.current = cooldown
+
+  // Al vencer el límite se refresca la disponibilidad para que el botón se rehabilite solo.
+  const disponibleDesdeUtc = availability?.disponibleDesdeUtc
+  useEffect(() => {
+    if (!disponibleDesdeUtc) return
+    const ms = Date.parse(disponibleDesdeUtc) - Date.now()
+    if (Number.isNaN(ms) || ms <= 0) return
+    const id = setTimeout(
+      () => void queryClient.invalidateQueries({ queryKey: declarationKeys.recalcCanRun(target.declarationId) }),
+      Math.min(ms + 1000, 2_147_483_647),
+    )
+    return () => clearTimeout(id)
+  }, [disponibleDesdeUtc, queryClient, target.declarationId])
   // Ajustes pendientes y su alcance, por UUID. Viven aquí y no en la pestaña: la pestaña se
   // desmonta al cambiar de tab y el contador perdía lo que había corregido sin mandarlo.
   const [adjustments, setAdjustments] = useState<Record<string, ClassificationAdjustment>>({})
@@ -79,7 +93,17 @@ export function useRecalculation(
   const run = useCallback(
     async (adjustments: ClassificationAdjustment[] = [], assets: { uuid: string; assetTypeCode: string }[] = []) => {
       if (runningRef.current) return
-      if (adjustments.length === 0 && cooldownRef.current) return
+      const limite = adjustments.length === 0 ? cooldownRef.current : null
+      const mensajeLimite = limite
+        ? `Para evitar costos excesivos en Claude, esta declaración solo se puede recalcular una vez cada ${limite.horasEntreRecalculos} horas.` +
+          (disponibleDesde(limite.disponibleDesdeUtc)
+            ? ` Podrás recalcular a partir de las ${disponibleDesde(limite.disponibleDesdeUtc)}.`
+            : '')
+        : null
+      if (mensajeLimite && assets.length === 0) {
+        setError(mensajeLimite)
+        return
+      }
       if (!ready) {
         setError('La declaración no tiene periodo o régimen asignado: no se puede recalcular.')
         return
@@ -110,6 +134,11 @@ export function useRecalculation(
             const { [a.uuid]: _drop, ...rest } = prev
             return rest
           })
+        }
+
+        if (mensajeLimite) {
+          setError(`Los activos fijos quedaron registrados. ${mensajeLimite}`)
+          return
         }
 
         const res = await recalculateDeclaration({
