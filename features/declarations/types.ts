@@ -759,6 +759,8 @@ export interface ClientDeclarationInvoice {
   isIssued: boolean
   /** null = el clasificador todavia no la evaluo. */
   isDeductible: boolean | null
+  /** Conceptos con clave 01010101 en el CFDI (aviso de genéricos). Opcional hasta que el back lo envíe. */
+  genericConceptCount?: number
 }
 
 // --- Comentarios ---
