@@ -560,7 +560,12 @@ export const RecalculoTab = memo(function RecalculoTab({
                 )}
                 <button
                   onClick={() => void recalc.run(pending, pendingAssets)}
-                  disabled={recalc.running || !recalc.ready || hasScopeError}
+                  disabled={
+                    recalc.running ||
+                    !recalc.ready ||
+                    hasScopeError ||
+                    (!!recalc.cooldown && pending.length === 0 && pendingAssets.length === 0)
+                  }
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-bold transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100"
                   style={{
                     background: 'linear-gradient(135deg,#00D3A1 0%,#00AD87 100%)',

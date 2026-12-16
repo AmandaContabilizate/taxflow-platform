@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { getMyDeclarationReport } from '@/features/declaration-report/actions'
 import type { DeclarationReport } from '@/features/declaration-report/types'
 import { getClientDeclarationInvoices } from '@/features/declarations/actions/getClientDeclarationInvoices.action'
+import { debeAvisarGenericos } from '@/features/declarations/genericConcepts'
 import { getDeclarationFilings } from '@/features/declarations/actions/getDeclarationFilings.action'
 import type {
   ClientDeclarationInvoice,
@@ -13,6 +14,7 @@ import type {
 } from '@/features/declarations/types'
 import { DISPLAY, MONO } from '../constants'
 import { Modal } from '../modal'
+import { GenericConceptsNotice } from './generic-concepts-notice'
 import { DeclarationReportPanel } from './declaration-report-panel'
 import { SatReadingButton } from './declaration-sat-reading'
 import { Badge, Card, Tabs } from '../ui'
@@ -175,6 +177,8 @@ export function ClientDeclarationDetail({ declaration, onBack, readOnly = false 
           </div>
         </div>
       </div>
+
+      {debeAvisarGenericos(invoices, d.statusCode) && <GenericConceptsNotice />}
 
       {filings.length > 1 && (
         <div className="overflow-x-auto">

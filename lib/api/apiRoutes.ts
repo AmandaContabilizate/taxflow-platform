@@ -756,6 +756,9 @@ export const API_ROUTES = {
     COMMENTS: (declarationId: number) => `/${declarationId}/comments`,
     COMMENTS_READ: (declarationId: number) => `/${declarationId}/comments/read`,
     RECALCULATE: "/recalculate",
+    // GET solo lectura: ¿el contador puede correr el Recalcular completo de esta declaración? (límite por Claude)
+    RECALCULATE_CAN_RUN: (declarationId: number) =>
+      `/recalculate/puede-ejecutar?declarationId=${declarationId}`,
     THIRD_PARTY_INVOICES: (declarationId: number) =>
       `/${declarationId}/third-party-invoices`,
     THIRD_PARTY_INVOICE: (declarationId: number, invoiceId: number) =>
