@@ -2,6 +2,7 @@
 
 import { ApiError, fetchGet } from "@/lib/api";
 import { API_ROUTES } from "@/lib/api/apiRoutes";
+import { problemDetailMessage } from "@/lib/api/problemDetail";
 import { type Result, err, ok } from "@/lib/common";
 import type {
   AnnualDeclarationsError,
@@ -25,7 +26,7 @@ export async function getAnnualDeclarations(
     });
   } catch (e) {
     if (e instanceof ApiError) {
-      return err({ statusCode: e.status, message: e.message });
+      return err({ statusCode: e.status, message: problemDetailMessage(e) });
     }
     console.error("[getAnnualDeclarations] Error:", e);
     return err({

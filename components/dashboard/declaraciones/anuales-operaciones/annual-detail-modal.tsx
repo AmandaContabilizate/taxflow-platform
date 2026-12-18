@@ -1,14 +1,15 @@
 'use client'
 
 import { ExternalLink, Loader2, UploadCloud } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { presentAnnualDeclaration } from '@/features/annual-declarations/actions/presentAnnualDeclaration.action'
 import type { AnnualDeclarationItem, PresentAnnualResult } from '@/features/annual-declarations/types'
 import { Notice, inputStyle } from '../../cancelaciones/parts'
 import { MONO } from '../../constants'
 import { Modal } from '../../modal'
-import { Badge } from '../../ui'
+import { Btn } from '../../ui'
 import { fmtDate, money } from '../parts'
+import { AnnualDropzone } from './annual-dropzone'
 import { annualStatusBadge } from './anuales-status'
 
 const MAX_BYTES = 15 * 1024 * 1024
@@ -35,15 +36,13 @@ export function AnnualDetailModal({
 }: {
   item: AnnualDeclarationItem | null
   onClose: () => void
-  onChanged: (updated: PresentAnnualResult & { procedureId: number }) => void
+  onChanged: (updated: PresentAnnualResult) => void
 }) {
   const [file, setFile] = useState<File | null>(null)
   const [notes, setNotes] = useState('')
-  const [dragging, setDragging] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
   const procedureId = item?.procedureId
 
   useEffect(() => {
@@ -76,14 +75,16 @@ export function AnnualDetailModal({
     setDone(null)
     const fd = new FormData()
     fd.append('file', file)
-    if (notes.trim()) fd.append('notes', notes.trim())
+    const trimmed = notes.trim()
+    if (trimmed) fd.append('notes', trimmed)
+    else if (item.notes) fd.append('notes', '')
     const res = await presentAnnualDeclaration(item.procedureId, fd)
     setUploading(false)
     if (res.success) {
       setFile(null)
-      if (inputRef.current) inputRef.current.value = ''
       setDone(presented ? 'Documento reemplazado.' : 'Declaración marcada como presentada.')
-      onChanged({ ...res.value, procedureId: item.procedureId })
+      onChanged(res.value)
+      setNotes(res.value.notes ?? '')
     } else setError(res.error.message)
   }
 
@@ -140,59 +141,11 @@ export function AnnualDetailModal({
             <div className="text-[11px] font-extrabold uppercase tracking-wide" style={{ color: 'var(--ink-500)' }}>
               {presented ? 'Reemplazar documento' : 'Subir acuse y marcar presentada'}
             </div>
-            <input
-              ref={inputRef}
-              type="file"
-              accept=".pdf,application/pdf"
-              className="hidden"
-              onChange={(e) => pick(e.target.files?.[0])}
-            />
-            <div
-              onClick={() => inputRef.current?.click()}
-              onDragOver={(e) => {
-                e.preventDefault()
-                setDragging(true)
-              }}
-              onDragLeave={(e) => {
-                e.preventDefault()
-                setDragging(false)
-              }}
-              onDrop={(e) => {
-                e.preventDefault()
-                setDragging(false)
-                pick(e.dataTransfer.files?.[0])
-              }}
-              className="p-3.5 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-1 cursor-pointer transition hover:opacity-90 text-center"
-              style={{
-                background: dragging ? 'var(--hero-info)' : 'var(--card)',
-                borderColor: dragging || file ? 'var(--sky)' : 'var(--border-strong)',
-              }}
-            >
-              <UploadCloud size={20} style={{ color: dragging || file ? 'var(--sky)' : 'var(--ink-400)' }} />
-              {file ? (
-                <>
-                  <div className="text-[12px] font-bold" style={{ color: 'var(--ink-900)' }}>
-                    {file.name}
-                  </div>
-                  <div className="text-[10.5px]" style={{ color: 'var(--ink-500)' }}>
-                    {(file.size / 1024).toFixed(1)} KB • Clic para cambiar archivo
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="text-[12px] font-bold" style={{ color: 'var(--ink-900)' }}>
-                    {dragging ? '¡Suelta el archivo PDF aquí!' : 'Arrastra o selecciona el acuse en PDF'}
-                  </div>
-                  <div className="text-[10.5px]" style={{ color: 'var(--ink-500)' }}>
-                    Máximo 15 MB • Formato PDF
-                  </div>
-                </>
-              )}
-            </div>
+            <AnnualDropzone file={file} onPick={pick} />
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              maxLength={2000}
+              maxLength={1000}
               rows={2}
               placeholder="Notas (opcional)"
               aria-label="Notas"
@@ -200,24 +153,13 @@ export function AnnualDetailModal({
               style={inputStyle}
             />
             <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 rounded-xl text-[12px] font-bold border"
-                style={{ background: 'var(--card)', borderColor: 'var(--border-strong)', color: 'var(--foreground)' }}
-              >
+              <Btn kind="ghost" onClick={onClose}>
                 Cerrar
-              </button>
-              <button
-                type="button"
-                disabled={!file || uploading}
-                onClick={upload}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[12px] font-bold text-white transition disabled:opacity-50"
-                style={{ background: 'linear-gradient(135deg,#00D3A1 0%,#00AD87 100%)' }}
-              >
+              </Btn>
+              <Btn type="button" disabled={!file || uploading} onClick={upload}>
                 {uploading ? <Loader2 size={14} className="animate-spin" /> : <UploadCloud size={14} />}
                 {uploading ? 'Subiendo…' : presented ? 'Reemplazar documento' : 'Subir y marcar presentada'}
-              </button>
+              </Btn>
             </div>
           </div>
         )}

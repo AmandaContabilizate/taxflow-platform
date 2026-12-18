@@ -32,6 +32,7 @@ export interface PresentAnnualResult {
   status: string;
   completedAt: string | null;
   documentUrl: string | null;
+  notes: string | null;
 }
 
 export interface AnnualDeclarationsError {
