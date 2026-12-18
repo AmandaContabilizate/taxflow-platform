@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { createFixedAsset } from '@/features/fixed-assets/actions/createFixedAsset.action'
-import { disponibleDesde } from '@/components/dashboard/operaciones/recalc-cooldown-notice'
 import { recalculateDeclaration } from '../actions/recalculateDeclaration.action'
 import { declarationKeys } from './declarationQueryKeys'
 import { useRecalcAvailability } from './useDeclarationQueries'
@@ -45,14 +44,14 @@ export function useRecalculation(
   const runningRef = useRef(false)
   const queryClient = useQueryClient()
   const availability = useRecalcAvailability(target.declarationId).data
-  // Solo bloquea el Recalcular completo (sin ajustes): el que vuelve a llamar a Claude.
-  const cooldown =
-    availability && !availability.puedeRecalcular &&
-    (!availability.disponibleDesdeUtc || Date.parse(availability.disponibleDesdeUtc) > Date.now())
+  // Informativo: dentro de la ventana el recálculo corre, pero sin llamar a Claude.
+  const iaEnPausa =
+    availability &&
+    (availability.iaDisponible ?? availability.puedeRecalcular) === false &&
+    availability.disponibleDesdeUtc &&
+    Date.parse(availability.disponibleDesdeUtc) > Date.now()
       ? availability
       : null
-  const cooldownRef = useRef(cooldown)
-  cooldownRef.current = cooldown
 
   // Al vencer el límite se refresca la disponibilidad para que el botón se rehabilite solo.
   const disponibleDesdeUtc = availability?.disponibleDesdeUtc
@@ -93,17 +92,6 @@ export function useRecalculation(
   const run = useCallback(
     async (adjustments: ClassificationAdjustment[] = [], assets: { uuid: string; assetTypeCode: string }[] = []) => {
       if (runningRef.current) return
-      const limite = adjustments.length === 0 ? cooldownRef.current : null
-      const mensajeLimite = limite
-        ? `Para evitar costos excesivos en Claude, esta declaración solo se puede recalcular una vez cada ${limite.horasEntreRecalculos} horas.` +
-          (disponibleDesde(limite.disponibleDesdeUtc)
-            ? ` Podrás recalcular a partir de las ${disponibleDesde(limite.disponibleDesdeUtc)}.`
-            : '')
-        : null
-      if (mensajeLimite && assets.length === 0) {
-        setError(mensajeLimite)
-        return
-      }
       if (!ready) {
         setError('La declaración no tiene periodo o régimen asignado: no se puede recalcular.')
         return
@@ -134,11 +122,6 @@ export function useRecalculation(
             const { [a.uuid]: _drop, ...rest } = prev
             return rest
           })
-        }
-
-        if (mensajeLimite) {
-          setError(`Los activos fijos quedaron registrados. ${mensajeLimite}`)
-          return
         }
 
         const res = await recalculateDeclaration({
@@ -187,7 +170,7 @@ export function useRecalculation(
       result,
       error,
       ready,
-      cooldown,
+      iaEnPausa,
       run,
       adjustments,
       setAdjustments,
@@ -196,7 +179,7 @@ export function useRecalculation(
       assetMarks,
       setAssetMarks,
     }),
-    [running, startedAt, result, error, ready, cooldown, run, adjustments, scopeByUuid, assetMarks],
+    [running, startedAt, result, error, ready, iaEnPausa, run, adjustments, scopeByUuid, assetMarks],
   )
 }
 

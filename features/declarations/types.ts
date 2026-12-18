@@ -31,7 +31,10 @@ export type DeclarationsError = FiscalScoreError
 
 /** GET recalculate/puede-ejecutar. Solo lectura; el POST revalida con la misma regla. */
 export interface RecalculateAvailability {
+  /** Siempre true desde REQ-028: el límite ya no bloquea, solo apaga Claude. */
   puedeRecalcular: boolean
+  /** false dentro de la ventana de horas: el recálculo corre sin llamar a Claude. Opcional por back viejo. */
+  iaDisponible?: boolean
   horasEntreRecalculos: number
   /** ISO 8601: inicio del último Recalcular completo dentro de la ventana. null si no hay. */
   ultimoRecalculoUtc: string | null
