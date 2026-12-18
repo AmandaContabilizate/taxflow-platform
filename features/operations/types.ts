@@ -154,6 +154,8 @@ export interface DeclarationInvoice {
   total: Money;
   /** Suma de PaymentComplements.PaidAmount. Solo tipo Pago (invoiceTypeId 4); null en los demás y en Pago sin complemento. subTotal/total siguen en 0 por regla del SAT. */
   paidAmount: Money;
+  /** Base del IVA del complemento de pago (suma de BaseP del XML, en pesos). Solo tipo Pago; null en los demás o si no se pudo leer. */
+  paidBase: Money | null;
   /**
    * UUID de las facturas que liquida el complemento (un CFDI de pago puede liquidar
    * varias). Solo tipo Pago; vacío o ausente = no hay factura padre en el sistema.
