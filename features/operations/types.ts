@@ -156,6 +156,8 @@ export interface DeclarationInvoice {
   paidAmount: Money;
   /** Base del IVA del complemento de pago (suma de BaseP del XML, en pesos). Solo tipo Pago; null en los demás o si no se pudo leer. */
   paidBase: Money | null;
+  /** true = PPD cuyo IVA ya viaja en un CFDI de Pago de esta lista con IVA; no se suma con el pago. Ausente en backs anteriores. */
+  ivaEnComplementos?: boolean;
   /**
    * UUID de las facturas que liquida el complemento (un CFDI de pago puede liquidar
    * varias). Solo tipo Pago; vacío o ausente = no hay factura padre en el sistema.

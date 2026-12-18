@@ -45,7 +45,7 @@ export function totalesRecalculo(list: DeclarationPeriodInvoice[]) {
   const sum = (items: DeclarationPeriodInvoice[]) => ({
     count: items.length,
     subTotal: items.reduce((acc, i) => acc + (i.subTotal ?? 0), 0),
-    iva: sumaIvaSinPpd(items, (i) => i.tipoComprobante === 1),
+    iva: sumaIvaSinPpd(items),
     total: items.reduce((acc, i) => acc + (Number.isFinite(i.total) ? i.total : 0), 0),
   })
   const computables = list.filter(

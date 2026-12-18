@@ -1076,7 +1076,7 @@ export const ComprobantesTab = memo(function ComprobantesTab({
       // Lo retenido y el IVA siguen siendo de la página: el backend solo los resuelve
       // para las facturas que devuelve, y se etiquetan como tales.
       retenido: visibles.reduce((acc, i) => acc + toNumber(i.totalRetenido), 0),
-      iva: sumaIvaSinPpd(ivaResueltos, (i) => i.tipoComprobante === 'Ingreso'),
+      iva: sumaIvaSinPpd(ivaResueltos),
       ivaResuelto: ivaResueltos.length > 0,
     }
   }, [visibles, totalesPeriodo])
