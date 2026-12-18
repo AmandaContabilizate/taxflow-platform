@@ -53,7 +53,7 @@ export function useRecalculation(
       ? availability
       : null
 
-  // Al vencer el límite se refresca la disponibilidad para que el botón se rehabilite solo.
+  // Al vencer la ventana se refresca la disponibilidad para que el aviso de "sin Claude" se quite solo.
   const disponibleDesdeUtc = availability?.disponibleDesdeUtc
   useEffect(() => {
     if (!disponibleDesdeUtc) return
