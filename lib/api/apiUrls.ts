@@ -23,6 +23,7 @@ export const API_BASE_URLS = {
   catalogs_procedures: `${BASE_PROCEDURES}/catalogs${DbOrigin}`,
   finances: `${BASE_PROCEDURES}/finances${DbOrigin}`,
   accountant_assignments: `${BASE_PROCEDURES}/accountant-assignments`,
+  annual_declarations: `${BASE_PROCEDURES}/annual-declarations`,
   stripe: `${BASE_PROCEDURES}/stripe`,
   payment_link: `${BASE_PROCEDURES}/payment-link`,
   referrals: `${BASE_PROCEDURES}/referrals`,
