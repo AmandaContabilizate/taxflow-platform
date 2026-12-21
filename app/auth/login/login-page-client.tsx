@@ -678,6 +678,14 @@ export function LoginPageClient({ googleAuthUrl, facebookAuthUrl, appleAuthUrl, 
                 >
                   {loading ? "Iniciando..." : "Entrar"}
                 </button>
+
+                <Link
+                  href={PUBLIC_ROUTES.PARTNER_SIGNUP}
+                  className="block text-center text-xs font-semibold hover:underline"
+                  style={{ color: "#857AC0" }}
+                >
+                  ¿Te enviaron un código de alta? Crea tu usuario
+                </Link>
               </form>
             ) : registerStep === "form" ? (
               <form onSubmit={handleRegister} className="mt-6 space-y-4">

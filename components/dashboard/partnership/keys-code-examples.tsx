@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { DISPLAY } from '../constants'
 import { Card, Tabs } from '../ui'
+import type { SsoSystem } from './sso-systems'
 
 const CODE_EXAMPLES = {
   'C#': {
@@ -222,9 +223,10 @@ function CodeBlock({ code, onCopy, copied }: { code: string; onCopy: () => void;
 interface KeysCodeExamplesProps {
   providerName: string | null
   identityBaseUrl: string
+  system: SsoSystem
 }
 
-export function KeysCodeExamples({ providerName, identityBaseUrl }: KeysCodeExamplesProps) {
+export function KeysCodeExamples({ providerName, identityBaseUrl, system }: KeysCodeExamplesProps) {
   const [tab, setTab] = useState(0)
   const [method, setMethod] = useState<UsageMethod>('iframe')
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null)
@@ -267,7 +269,7 @@ export function KeysCodeExamples({ providerName, identityBaseUrl }: KeysCodeExam
         debe permanecer siempre en su servidor.
       -->
       <iframe
-        src="${identityBaseUrl}/public/validate?token={TOKEN_JWT}"
+        src="${identityBaseUrl}/public/validate?token={TOKEN_JWT}&system=${system}"
         title="Contabox - Declaraciones"
         allow="clipboard-write"
       ></iframe>
@@ -291,7 +293,7 @@ export function KeysCodeExamples({ providerName, identityBaseUrl }: KeysCodeExam
       const { token } = await response.json();
 
       const iframe = document.querySelector('iframe');
-      iframe.src = \`${identityBaseUrl}/public/validate?token=\${token}\`;
+      iframe.src = \`${identityBaseUrl}/public/validate?token=\${token}&system=${system}\`;
     }
 
     // Descomentar para cargar dinámicamente:
@@ -303,35 +305,42 @@ export function KeysCodeExamples({ providerName, identityBaseUrl }: KeysCodeExam
       redirect: {
         label: 'Redirect (302)',
         description:
-          'Su servidor responde con un 302 hacia Contabox; el usuario navega fuera de su sitio, se crea la sesión y aterriza en el dashboard de Contabox. Con &screen=plan aterriza directo en «Mi plan» (no se aceptan URLs de retorno).',
+          'Su servidor responde con un 302 hacia Contabox; el usuario navega fuera de su sitio, se crea la sesión y aterriza en el dashboard de Contabox.' +
+          (system === 4
+            ? ' Con &screen=plan aterriza directo en «Mi plan» (no se aceptan URLs de retorno).'
+            : ' No se aceptan URLs de retorno.'),
         code: `# Respuesta HTTP que debe emitir su servidor tras firmar el JWT:
 HTTP/1.1 302 Found
-Location: ${identityBaseUrl}/public/validate?token={TOKEN_JWT}
+Location: ${identityBaseUrl}/public/validate?token={TOKEN_JWT}&system=${system}
 
 
 // --- C# (ASP.NET) ---
 // Tras firmar el JWT en su backend:
-return Redirect($"${identityBaseUrl}/public/validate?token={jwt}");
+return Redirect($"${identityBaseUrl}/public/validate?token={jwt}&system=${system}");
 
 
 <?php
 // --- PHP nativo ---
 // Tras firmar el JWT en su backend:
-header("Location: ${identityBaseUrl}/public/validate?token={$jwt}");
+header("Location: ${identityBaseUrl}/public/validate?token={$jwt}&system=${system}");
 exit;
 
 // El usuario es redirigido a Contabox, se crea la sesión y aterriza en el
 // dashboard de Contabox. A diferencia del iframe, navega fuera de su sitio.
-// NUNCA genere el token en el frontend: la llave privada permanece en su servidor.
+// NUNCA genere el token en el frontend: la llave privada permanece en su servidor.${
+          system === 4
+            ? `
 
 
 # --- Llevar al usuario directo a «Mi plan» (para que compre o renueve) ---
-# Agregue system=4 y screen=plan (funciona igual en el src del iframe).
+# Agregue screen=plan (solo con system=4; funciona igual en el src del iframe).
 # Valores permitidos de screen: plan. Un valor desconocido se ignora y entra al inicio.
-Location: ${identityBaseUrl}/public/validate?token={TOKEN_JWT}&system=4&screen=plan`,
+Location: ${identityBaseUrl}/public/validate?token={TOKEN_JWT}&system=4&screen=plan`
+            : ''
+        }`,
       },
     }),
-    [identityBaseUrl],
+    [identityBaseUrl, system],
   )
 
   async function handleCopy(text: string, index: number) {

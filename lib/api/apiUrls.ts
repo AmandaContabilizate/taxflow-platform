@@ -65,6 +65,10 @@ export const API_BASE_URLS = {
   mis_empresas: `${BASE_PROCEDURES}/mis-empresas`,
   // Usuarios de mi empresa (Identity): alta, rol y baja de quien entra al portal de la empresa. Sin /SQLServer.
   empresa_usuarios: `${BASE_IDENTITY}/empresa-usuarios`,
+  // Código de alta de aliados (Identity). Interno: generar/listar/revocar (claim GerenciaComercial.CreatePartnershipSignupCode).
+  partnership_signup_codes: `${BASE_IDENTITY}/partnership-signup-codes`,
+  // Público (anónimo): el aliado canjea el código en /auth/alta-aliado.
+  partnership_signup: `${BASE_IDENTITY}/partnership-signup`,
   discount_codes: `${BASE_PROCEDURES}/discount-codes`,
   /** Catálogo de productos (planes, trámites, servicios): ABC en Procedures. */
   subscription_plan_admin: `${BASE_PROCEDURES}/subscription-plan-admin`,

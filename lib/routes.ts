@@ -24,6 +24,8 @@ export const PUBLIC_ROUTES = {
   PAYMENT: "/pago",
   /** Baja de cuenta sin sesión: valida correo + contraseña contra Identity. */
   DELETE_ACCOUNT: "/eliminar-cuenta",
+  /** El aliado canjea su código de alta y crea su usuario administrador: /auth/alta-aliado?codigo=ALTA-…. */
+  PARTNER_SIGNUP: "/auth/alta-aliado",
 } as const;
 
 export const PROTECTED_ROUTES = {
@@ -48,6 +50,7 @@ export const PUBLIC_NONAUTH_ROUTES: string[] = [
   PUBLIC_ROUTES.DECLARATION_REPORT,
   PUBLIC_ROUTES.DELETE_ACCOUNT,
   PUBLIC_ROUTES.PAYMENT,
+  PUBLIC_ROUTES.PARTNER_SIGNUP,
 ];
 
 export const PUBLIC_NO_AUTH_PATTERNS: RegExp[] = [

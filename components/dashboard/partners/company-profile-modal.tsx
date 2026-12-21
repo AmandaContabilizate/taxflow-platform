@@ -17,6 +17,7 @@ import { getRolesList } from '@/features/roles/actions/getRolesList.action'
 import { MONO } from '../constants'
 import { Modal } from '../modal'
 import { PreciosPactadosTab } from './precios-pactados-tab'
+import { SignupCodeCard } from './signup-code-card'
 import { Badge, Tabs } from '../ui'
 
 interface Props {
@@ -381,6 +382,8 @@ function AdminsTab({ profile, onSaved }: { profile: CompanyProfile; onSaved: () 
           </div>
         </div>
       )}
+
+      <SignupCodeCard partnershipId={profile.partnershipId} partnershipName={profile.partnershipName} />
     </div>
   )
 }
