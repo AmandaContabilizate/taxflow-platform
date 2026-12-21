@@ -472,6 +472,8 @@ export interface DeclarationPeriodInvoice {
    */
   parentInvoiceUuids?: string[] | null
   ivaAmount: number | null
+  /** true = PPD cuyo IVA ya viaja en un CFDI de Pago de esta lista con IVA; no se suma con el pago. Ausente en backs anteriores. */
+  ivaEnComplementos?: boolean
   paymentMethodCode: string | null
   paymentMethodName: string | null
   wayOfPaymentCode: string | null

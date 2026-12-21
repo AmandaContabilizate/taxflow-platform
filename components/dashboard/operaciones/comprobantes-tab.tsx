@@ -34,6 +34,7 @@ import {
 import { getDeclarationInvoices } from '@/features/operations/actions/getDeclarationInvoices.action'
 import { getInvoiceXmlUrl } from '@/features/operations/actions/getInvoiceXmlUrl.action'
 import type { InvoiceUsage } from '@/features/declarations/types'
+import { sumaIvaSinPpd } from './iva-filas'
 import type {
   DeclarationInvoice,
   DeclarationInvoiceConcepto,
@@ -755,8 +756,12 @@ const InvoiceRow = memo(function InvoiceRow({
             </>
           )}
           {col.key === 'subtotal' && (
-            <span className="whitespace-nowrap" style={{ ...MONO, color: 'var(--ink-900)' }}>
-              {money(inv.subTotal)}
+            <span
+              className="whitespace-nowrap"
+              style={{ ...MONO, color: 'var(--ink-900)' }}
+              title={inv.paidBase != null ? 'Base del IVA del complemento de pago (suma de BaseP del XML)' : undefined}
+            >
+              {money(inv.paidBase ?? inv.subTotal)}
             </span>
           )}
           {col.key === 'iva' && (
@@ -1071,7 +1076,7 @@ export const ComprobantesTab = memo(function ComprobantesTab({
       // Lo retenido y el IVA siguen siendo de la página: el backend solo los resuelve
       // para las facturas que devuelve, y se etiquetan como tales.
       retenido: visibles.reduce((acc, i) => acc + toNumber(i.totalRetenido), 0),
-      iva: ivaResueltos.reduce((acc, i) => acc + toNumber(i.ivaAmount), 0),
+      iva: sumaIvaSinPpd(ivaResueltos),
       ivaResuelto: ivaResueltos.length > 0,
     }
   }, [visibles, totalesPeriodo])
