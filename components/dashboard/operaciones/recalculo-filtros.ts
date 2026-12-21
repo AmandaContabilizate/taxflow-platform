@@ -1,4 +1,5 @@
 import type { DeclarationPeriodInvoice } from '@/features/declarations/types'
+import { sumaIvaSinPpd } from './iva-filas'
 
 export type SubTabRecalculo = 0 | 1
 
@@ -44,7 +45,7 @@ export function totalesRecalculo(list: DeclarationPeriodInvoice[]) {
   const sum = (items: DeclarationPeriodInvoice[]) => ({
     count: items.length,
     subTotal: items.reduce((acc, i) => acc + (i.subTotal ?? 0), 0),
-    iva: items.reduce((acc, i) => acc + (i.ivaAmount ?? 0), 0),
+    iva: sumaIvaSinPpd(items),
     total: items.reduce((acc, i) => acc + (Number.isFinite(i.total) ? i.total : 0), 0),
   })
   const computables = list.filter(

@@ -276,6 +276,19 @@ export const API_ROUTES = {
     BAJA: (userId: string) => `/${userId}/baja`,
     ALTA: (userId: string) => `/${userId}/alta`,
   },
+  // Códigos de alta de aliados (interno). apiType "partnership_signup_codes" (Identity)
+  PARTNERSHIP_SIGNUP_CODES: {
+    LIST: (partnershipId: number) => `?partnershipId=${partnershipId}`,
+    GENERATE: "",
+    REVOKE: (id: number) => `/${id}/revoke`,
+  },
+  // Canje del código de alta (anónimo). apiType "partnership_signup" (Identity)
+  PARTNERSHIP_SIGNUP: {
+    VALIDATE: "/validate",
+    START: "/start",
+    RESEND: "/resend",
+    CONFIRM: "/confirm",
+  },
   // Servicios adicionales del cliente. apiType "mis_servicios" (Procedures)
   MIS_SERVICIOS: {
     LIST: (rfc?: string) => (rfc ? `?rfc=${encodeURIComponent(rfc)}` : ""),
@@ -568,6 +581,29 @@ export const API_ROUTES = {
     // GET · solo lectura. Devuelve `{ url, token }` del reporte del cliente.
     REPORT_LINK: (declarationId: number) => `/${declarationId}/report-link`,
   },
+  // Declaraciones anuales compradas (Procedures `api/annual-declarations`). apiType
+  // "annual_declarations". Policy Contador.ReadTramites.
+  ANNUAL_DECLARATIONS: {
+    LIST: (q: {
+      year?: number;
+      statusId?: number;
+      accountantUserId?: string;
+      search?: string;
+      skip?: number;
+      take?: number;
+    } = {}) => {
+      const p = new URLSearchParams();
+      if (q.year) p.set("year", String(q.year));
+      if (q.statusId) p.set("statusId", String(q.statusId));
+      if (q.accountantUserId) p.set("accountantUserId", q.accountantUserId);
+      if (q.search) p.set("search", q.search);
+      p.set("skip", String(q.skip ?? 0));
+      p.set("take", String(q.take ?? 50));
+      return `?${p.toString()}`;
+    },
+    // POST multipart · `file` (PDF) y `notes` opcional. Marca Presentada.
+    DOCUMENT: (procedureId: number) => `/${procedureId}/document`,
+  },
   SALES_OPS: {
     PROCEDURES: (skip = 0, take = 500) =>
       `/procedures?skip=${skip}&take=${take}`,
@@ -760,6 +796,9 @@ export const API_ROUTES = {
     COMMENTS: (declarationId: number) => `/${declarationId}/comments`,
     COMMENTS_READ: (declarationId: number) => `/${declarationId}/comments/read`,
     RECALCULATE: "/recalculate",
+    // GET solo lectura: ¿el contador puede correr el Recalcular completo de esta declaración? (límite por Claude)
+    RECALCULATE_CAN_RUN: (declarationId: number) =>
+      `/recalculate/puede-ejecutar?declarationId=${declarationId}`,
     THIRD_PARTY_INVOICES: (declarationId: number) =>
       `/${declarationId}/third-party-invoices`,
     THIRD_PARTY_INVOICE: (declarationId: number, invoiceId: number) =>
@@ -1082,6 +1121,26 @@ export const API_ROUTES = {
     OPTIONS: (declarationId: number) => `/${declarationId}/options`,
     // POST · canje. Una sola vez por declaración (409 REGIME_CANCELLATION_ALREADY_REDEEMED).
     REDEEM: (declarationId: number) => `/${declarationId}/redeem`,
+  },
+  // Modo de regularización 612 que SAC ve y cambia (apiType "regularization_modes"). Claims
+  // ServicioCliente.ReadRegularizationMode / ServicioCliente.ChangeRegularizationMode.
+  REGULARIZATION_MODES: {
+    // GET · maestro por venta y régimen con elección del cliente. mode = Sequential | AllAtOnce; onlyChanged = solo los que SAC cambió.
+    LIST: (p: { rfc?: string; mode?: string; onlyChanged?: boolean; page: number; pageSize: number }) => {
+      const qs = new URLSearchParams({ page: String(p.page), pageSize: String(p.pageSize) })
+      if (p.rfc) qs.set("rfc", p.rfc)
+      if (p.mode) qs.set("mode", p.mode)
+      if (p.onlyChanged) qs.set("onlyChanged", "true")
+      return `?${qs.toString()}`
+    },
+    // GET · seguimiento: ventas con meses en espera cuyo cliente aún no eligió (no se ejecutan; SAC no elige por él).
+    PENDING_CHOICES: (rfc?: string) => (rfc ? `/pending-choices?rfc=${encodeURIComponent(rfc)}` : "/pending-choices"),
+    // GET · historial de cambios de una venta y régimen (con el modo que eligió originalmente el cliente).
+    HISTORY: (saleId: number, taxRegimeId: number) => `/${saleId}/${taxRegimeId}/history`,
+    // GET · vista previa del cambio (no escribe): meses que se frenan, se sueltan o no se pueden tocar.
+    PREVIEW: (saleId: number, taxRegimeId: number, mode: string) => `/${saleId}/${taxRegimeId}/preview?mode=${encodeURIComponent(mode)}`,
+    // POST · `{ mode, reason }`. 403 = cambio apagado en el ambiente; 409 = el cliente no ha elegido o ya está en ese modo.
+    CHANGE: (saleId: number, taxRegimeId: number) => `/${saleId}/${taxRegimeId}/change`,
   },
   // Baja lógica de contribuyente (Identity, origin/dev) extendida para gerencia comercial.
   // apiType "taxpayer_deactivation". Claims Contador.DeactivateTaxpayer o GerenciaComercial.CancelCliente.

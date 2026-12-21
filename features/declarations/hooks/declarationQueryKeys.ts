@@ -65,6 +65,7 @@ export const declarationKeys = {
   manualIncomes: (id: number, consulta: boolean) => ['decl', id, 'manual-incomes', consulta] as const,
   periodInvoices: (id: number, input: PeriodInvoicesKey) => ['decl', id, 'period-invoices', input] as const,
   reportLink: (id: number) => ['decl', id, 'report-link'] as const,
+  recalcCanRun: (id: number) => ['decl', id, 'recalc-can-run'] as const,
   downloadCanRun: (id: number) => ['decl', id, 'download-can-run'] as const,
   downloadStatus: (id: number) => ['decl', id, 'download-status'] as const,
   /** 612: activos del contribuyente vistos desde esta declaración. El recálculo crea sugerencias. */

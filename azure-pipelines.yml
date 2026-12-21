@@ -7,15 +7,9 @@
 #   - Environments: 'taxflow-stg' (sin approval) y 'taxflow-prod' (con approval manual).
 #   - Los secretos (Stripe, etc.) NUNCA van aqui: viven en Application Settings del App Service.
 
-trigger:
-  branches:
-    include:
-      - dev
-  paths:
-    exclude:
-      - '*.md'
-      - docs/**
-      - scripts/**
+# Sin disparo automatico: prod se despliega a mano (decision 2026-12-16). Antes: push a dev corria
+# Build + DeployProd (con aprobacion manual en el Environment taxflow-prod).
+trigger: none
 
 pr:
   branches:

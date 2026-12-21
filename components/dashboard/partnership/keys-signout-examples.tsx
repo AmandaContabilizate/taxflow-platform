@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { DISPLAY } from '../constants'
 import { Card, Tabs } from '../ui'
+import type { SsoSystem } from './sso-systems'
 
 type TabKey = 'html' | 'curl' | 'csharp'
 
@@ -41,9 +42,10 @@ function CodeBlock({ code, onCopy, copied }: { code: string; onCopy: () => void;
 interface KeysSignOutExamplesProps {
   providerName: string | null
   identityBaseUrl: string
+  system: SsoSystem
 }
 
-export function KeysSignOutExamples({ providerName, identityBaseUrl }: KeysSignOutExamplesProps) {
+export function KeysSignOutExamples({ providerName, identityBaseUrl, system }: KeysSignOutExamplesProps) {
   const [tab, setTab] = useState(0)
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null)
   const name = providerName || 'NombreDelProvider'
@@ -67,7 +69,7 @@ export function KeysSignOutExamples({ providerName, identityBaseUrl }: KeysSignO
     backend (nunca exponga la llave privada en el frontend).
   -->
   <iframe
-    src="${identityBaseUrl}/public/signout?token={TOKEN_JWT}"
+    src="${identityBaseUrl}/public/signout?token={TOKEN_JWT}&system=${system}"
     style="display:none"
     sandbox="allow-same-origin allow-scripts"
   ></iframe>
@@ -87,7 +89,7 @@ export function KeysSignOutExamples({ providerName, identityBaseUrl }: KeysSignO
 
       // 2) Disparar el signout cargando el iframe
       const iframe = document.querySelector('iframe');
-      iframe.src = \`${identityBaseUrl}/public/signout?token=\${token}\`;
+      iframe.src = \`${identityBaseUrl}/public/signout?token=\${token}&system=${system}\`;
     }
   </script>
 </body>
@@ -99,7 +101,7 @@ export function KeysSignOutExamples({ providerName, identityBaseUrl }: KeysSignO
           'Si su backend ya tiene el JWT generado, puede llamar al endpoint directamente sin pasar por el navegador.',
         code: `# El JWT debe estar firmado con su llave privada RSA activa.
 # Mismo formato que el sign-in: claims Provider + Email + ExternalId + exp.
-curl -sS -i "${identityBaseUrl}/public/signout?token=$TOKEN_JWT"
+curl -sS -i "${identityBaseUrl}/public/signout?token=$TOKEN_JWT&system=${system}"
 
 # Respuesta exitosa:
 # HTTP/1.1 200 OK
@@ -121,7 +123,7 @@ var jwt = GenerateContaboxJwt(
 
 // 2) Disparar el signout
 using var client = new HttpClient();
-var url = $"${identityBaseUrl}/public/signout?token={Uri.EscapeDataString(jwt)}";
+var url = $"${identityBaseUrl}/public/signout?token={Uri.EscapeDataString(jwt)}&system=${system}";
 var response = await client.GetAsync(url);
 
 if (response.IsSuccessStatusCode)
@@ -135,7 +137,7 @@ else
 }`,
       },
     }),
-    [identityBaseUrl],
+    [identityBaseUrl, system],
   )
 
   const tabKeys = Object.keys(examples) as TabKey[]
@@ -172,10 +174,11 @@ else
           Endpoint
         </div>
         <pre className="bg-card border p-3 rounded text-xs overflow-x-auto" style={{ borderColor: 'var(--border)', color: 'var(--ink-700)' }}>
-{`GET ${identityBaseUrl}/public/signout?token={TOKEN_JWT}&system={int?}`}
+{`GET ${identityBaseUrl}/public/signout?token={TOKEN_JWT}&system=${system}`}
         </pre>
         <div className="text-[11.5px] mt-2" style={{ color: 'var(--ink-500)' }}>
-          `system` es opcional (default <code>1</code>); reservado para multi-origen.
+          Envíe siempre <code>system</code>: <code>4</code> = Contabilízate (Taxflow), <code>2</code> = Godín
+          (Empleados); use el mismo valor que en el acceso. Sin él se usa un destino que no es para aliados.
         </div>
       </div>
 

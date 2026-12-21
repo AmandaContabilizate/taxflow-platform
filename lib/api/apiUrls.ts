@@ -23,6 +23,7 @@ export const API_BASE_URLS = {
   catalogs_procedures: `${BASE_PROCEDURES}/catalogs${DbOrigin}`,
   finances: `${BASE_PROCEDURES}/finances${DbOrigin}`,
   accountant_assignments: `${BASE_PROCEDURES}/accountant-assignments`,
+  annual_declarations: `${BASE_PROCEDURES}/annual-declarations`,
   stripe: `${BASE_PROCEDURES}/stripe`,
   payment_link: `${BASE_PROCEDURES}/payment-link`,
   referrals: `${BASE_PROCEDURES}/referrals`,
@@ -64,6 +65,10 @@ export const API_BASE_URLS = {
   mis_empresas: `${BASE_PROCEDURES}/mis-empresas`,
   // Usuarios de mi empresa (Identity): alta, rol y baja de quien entra al portal de la empresa. Sin /SQLServer.
   empresa_usuarios: `${BASE_IDENTITY}/empresa-usuarios`,
+  // Código de alta de aliados (Identity). Interno: generar/listar/revocar (claim GerenciaComercial.CreatePartnershipSignupCode).
+  partnership_signup_codes: `${BASE_IDENTITY}/partnership-signup-codes`,
+  // Público (anónimo): el aliado canjea el código en /auth/alta-aliado.
+  partnership_signup: `${BASE_IDENTITY}/partnership-signup`,
   discount_codes: `${BASE_PROCEDURES}/discount-codes`,
   /** Catálogo de productos (planes, trámites, servicios): ABC en Procedures. */
   subscription_plan_admin: `${BASE_PROCEDURES}/subscription-plan-admin`,
@@ -87,6 +92,8 @@ export const API_BASE_URLS = {
   cancellations_reports: `${BASE_REPORTS}/cancellations`,
   // Canje de SAC de declaraciones canceladas por baja de régimen (estatus 18). Procedures, sin /SQLServer.
   regime_cancellations: `${BASE_PROCEDURES}/regime-cancellations`,
+  // Modo de regularización 612 (SAC): maestro, seguimiento, historial, vista previa y cambio de modo. Procedures, sin /SQLServer.
+  regularization_modes: `${BASE_PROCEDURES}/regularization-modes`,
   // Baja/reactivación de contribuyente (Identity, TaxpayerDeactivationController): ruta base
   // `api/taxpayers/{id}/...` sin /SQLServer, distinta del TaxpayersController (`taxpayers`).
   taxpayer_deactivation: `${BASE_IDENTITY}/taxpayers`,

@@ -41,6 +41,7 @@ import { SolicitarDescargaLink } from './solicitar-descarga-link'
 import { DescargasSatStatus } from './descargas-sat-status'
 import { REGIMEN_612 } from './parts-612'
 import { RecalcSeconds } from './recalc-seconds'
+import { RecalcCooldownNotice } from './recalc-cooldown-notice'
 import { PRESENTED_CODES, declarationStatusBadge, fmtDate } from '../declaraciones/parts'
 import { DISPLAY, MONO } from '../constants'
 import { useHasPermission } from '../permissions'
@@ -677,6 +678,8 @@ export function DeclarationDetail({ declaration: d, onBack, currentUser }: Props
           <span>{resendMessage.text}</span>
         </div>
       )}
+
+      {!soloConsulta && !cancelled && <RecalcCooldownNotice iaEnPausa={recalc.iaEnPausa} />}
 
       {es612 && pendienteRecalculo && !soloConsulta && (
         <div

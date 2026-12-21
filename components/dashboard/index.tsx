@@ -36,6 +36,7 @@ import {
   DeclaracionesScreen,
   DeclaracionesRechazadasScreen,
   DeclaracionesPorPresentarScreen,
+  DeclaracionesAnualesScreen,
   MonitorDescargasScreen,
   SimuladorStgScreen,
   AsignacionesScreen,
@@ -98,6 +99,7 @@ const WIDE_SCREENS = new Set<Screen>([
   'operaciones',
   'declaraciones-rechazadas',
   'declaraciones-por-presentar',
+  'declaraciones-anuales',
   'monitor-descargas',
   'simulador-stg',
   'cancelaciones',
@@ -586,6 +588,10 @@ function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, o
     if (screen === 'configuracion') {
       // Hub de configuración: cada card/tab se pinta según los claims Sistema.*
       return <ConfiguracionScreen permissions={permissions} />;
+    }
+    if (screen === 'declaraciones-anuales') {
+      // La pantalla valida Contador.ReadTramites por dentro (NoAccessState).
+      return <DeclaracionesAnualesScreen permissions={permissions} />;
     }
     if (screen === 'equipo-operaciones') {
       // Carga por contador + invitación de contadores (gerencia de contabilidad).

@@ -27,6 +27,21 @@ export interface FiscalScoreError {
 // Error compartido por las acciones de declaraciones.
 export type DeclarationsError = FiscalScoreError
 
+// --- Límite del Recalcular completo (por declaración) ---
+
+/** GET recalculate/puede-ejecutar. Solo lectura. No bloquea: el POST siempre recalcula y, dentro de la ventana, lo hace sin Claude. */
+export interface RecalculateAvailability {
+  /** Siempre true desde REQ-028: el límite ya no bloquea, solo apaga Claude. */
+  puedeRecalcular: boolean
+  /** false dentro de la ventana de horas: el recálculo corre sin llamar a Claude. Opcional por back viejo. */
+  iaDisponible?: boolean
+  horasEntreRecalculos: number
+  /** ISO 8601: inicio del último Recalcular completo dentro de la ventana. null si no hay. */
+  ultimoRecalculoUtc: string | null
+  /** ISO 8601: desde cuándo se puede volver a recalcular. null si no hay límite activo. */
+  disponibleDesdeUtc: string | null
+}
+
 // --- Descarga de archivos SAT bajo demanda (contador) ---
 
 /**
@@ -121,6 +136,7 @@ export type SequenceHoldReason =
   | 'WaitingComplement'
   | 'WaitingAcknowledgmentRead'
   | 'AcknowledgmentUnreadable'
+  | 'WaitingFullAcknowledgment'
   | 'WaitingPayment'
   | 'WaitingPaymentEvidence'
   | 'PaymentOverdue'
@@ -456,6 +472,8 @@ export interface DeclarationPeriodInvoice {
    */
   parentInvoiceUuids?: string[] | null
   ivaAmount: number | null
+  /** true = PPD cuyo IVA ya viaja en un CFDI de Pago de esta lista con IVA; no se suma con el pago. Ausente en backs anteriores. */
+  ivaEnComplementos?: boolean
   paymentMethodCode: string | null
   paymentMethodName: string | null
   wayOfPaymentCode: string | null
@@ -774,6 +792,8 @@ export interface ClientDeclarationInvoice {
   isIssued: boolean
   /** null = el clasificador todavia no la evaluo. */
   isDeductible: boolean | null
+  /** Conceptos con clave 01010101 en el CFDI (aviso de genéricos). Opcional hasta que el back lo envíe. */
+  genericConceptCount?: number
 }
 
 // --- Comentarios ---

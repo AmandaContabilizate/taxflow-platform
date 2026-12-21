@@ -178,3 +178,27 @@ export interface SavePartnerResponse {
   /** Los 3 códigos de descuento generados automáticamente (solo al crear). */
   generatedCodes: string[] | null;
 }
+
+/* ---------- Código de alta de aliados (Identity: api/partnership-signup-codes) ---------- */
+
+/** Estatus calculado por el backend (no se guarda). */
+export type PartnershipSignupCodeStatus = "vigente" | "canjeado" | "vencido" | "revocado";
+
+export interface PartnershipSignupCode {
+  id: number;
+  /** Últimos 4 del código: el código completo solo se ve al generarlo. */
+  codeLast4: string;
+  status: PartnershipSignupCodeStatus;
+  createdAt: string;
+  createdByEmail: string | null;
+  expiresAt: string;
+  redeemedAt: string | null;
+  redeemedByEmail: string | null;
+}
+
+/** Respuesta de generar: `code` viene en claro UNA sola vez. */
+export interface GeneratedPartnershipSignupCode {
+  id: number;
+  code: string;
+  expiresAt: string;
+}
