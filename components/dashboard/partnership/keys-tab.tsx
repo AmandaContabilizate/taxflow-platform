@@ -6,11 +6,12 @@ import { getActiveKey } from '@/features/partnership/actions/getActiveKey.action
 import { getIdentityBaseUrl } from '@/features/partnership/actions/getIdentityBaseUrl.action'
 import type { NewKeyResponse, ProviderKeyItem } from '@/features/partnership/types'
 import { MONO } from '../constants'
-import { Btn, Card } from '../ui'
+import { Btn, Card, Tabs } from '../ui'
 import { GenerateKeyModal } from './generate-key-modal'
 import { KeysCodeExamples } from './keys-code-examples'
 import { KeysSignOutExamples } from './keys-signout-examples'
 import { SigningKeysCard } from './signing-keys-card'
+import { DEFAULT_SSO_SYSTEM, SSO_SYSTEMS, type SsoSystem } from './sso-systems'
 
 export function KeysTab() {
   const [activeKey, setActiveKey] = useState<ProviderKeyItem | null>(null)
@@ -20,6 +21,8 @@ export function KeysTab() {
   const [identityBaseUrl, setIdentityBaseUrl] = useState<string>('')
   const [modalOpen, setModalOpen] = useState(false)
   const [keysVersion, setKeysVersion] = useState(0)
+  const [system, setSystem] = useState<SsoSystem>(DEFAULT_SSO_SYSTEM)
+  const systemIndex = SSO_SYSTEMS.findIndex((s) => s.value === system)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -97,8 +100,27 @@ export function KeysTab() {
 
       <SigningKeysCard refreshToken={keysVersion} />
 
-      <KeysCodeExamples providerName={providerName} identityBaseUrl={identityBaseUrl} />
-      <KeysSignOutExamples providerName={providerName} identityBaseUrl={identityBaseUrl} />
+      <Card className="p-5">
+        <div className="text-[15px] font-extrabold" style={{ color: 'var(--ink-900)' }}>
+          Proyecto destino
+        </div>
+        <div className="text-[13px] mt-1 mb-3" style={{ color: 'var(--ink-500)' }}>
+          El mismo SSO (misma llave y mismo token) puede abrir cualquiera de las dos aplicaciones. Elija a cuál
+          entra el usuario: el valor va en el parámetro <code style={MONO}>system</code> del acceso y del cierre de
+          sesión, y los ejemplos de abajo se actualizan.
+        </div>
+        <Tabs
+          items={SSO_SYSTEMS.map((s) => s.label)}
+          active={systemIndex}
+          onChange={(i) => setSystem(SSO_SYSTEMS[i].value)}
+        />
+        <div className="text-[12.5px] mt-2" style={{ color: 'var(--ink-500)' }}>
+          {SSO_SYSTEMS[systemIndex].hint}
+        </div>
+      </Card>
+
+      <KeysCodeExamples providerName={providerName} identityBaseUrl={identityBaseUrl} system={system} />
+      <KeysSignOutExamples providerName={providerName} identityBaseUrl={identityBaseUrl} system={system} />
     </div>
   )
 }
