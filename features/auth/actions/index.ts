@@ -15,3 +15,7 @@ export { deleteAccount } from "./deleteAccount.action";
 export { deleteAccountPublic } from "./deleteAccountPublic.action";
 export { getCompanyInvite } from "./getCompanyInvite.action";
 export { setCompanyInvitePassword } from "./setCompanyInvitePassword.action";
+export { validatePartnershipSignupCode } from "./validatePartnershipSignupCode.action";
+export { startPartnershipSignup } from "./startPartnershipSignup.action";
+export { resendPartnershipSignupCode } from "./resendPartnershipSignupCode.action";
+export { confirmPartnershipSignup } from "./confirmPartnershipSignup.action";

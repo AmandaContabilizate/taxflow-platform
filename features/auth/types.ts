@@ -89,3 +89,25 @@ export type SignInError = {
   errorCode?: string;
   fieldErrors: Record<string, string[]>;
 };
+
+/* ---------- Alta de aliado con código (Identity: api/partnership-signup, anónimo) ---------- */
+
+/** Error de los pasos del alta: `message` ya viene en español del backend. */
+export interface PartnerSignupError {
+  statusCode: number;
+  errorCode?: string;
+  message: string;
+}
+
+export interface PartnerSignupCodeInfo {
+  partnershipName: string;
+  expiresAt: string;
+}
+
+export interface PartnerSignupStartInput {
+  code: string;
+  fullName: string;
+  email: string;
+  phone?: string;
+  password: string;
+}

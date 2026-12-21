@@ -276,6 +276,19 @@ export const API_ROUTES = {
     BAJA: (userId: string) => `/${userId}/baja`,
     ALTA: (userId: string) => `/${userId}/alta`,
   },
+  // Códigos de alta de aliados (interno). apiType "partnership_signup_codes" (Identity)
+  PARTNERSHIP_SIGNUP_CODES: {
+    LIST: (partnershipId: number) => `?partnershipId=${partnershipId}`,
+    GENERATE: "",
+    REVOKE: (id: number) => `/${id}/revoke`,
+  },
+  // Canje del código de alta (anónimo). apiType "partnership_signup" (Identity)
+  PARTNERSHIP_SIGNUP: {
+    VALIDATE: "/validate",
+    START: "/start",
+    RESEND: "/resend",
+    CONFIRM: "/confirm",
+  },
   // Servicios adicionales del cliente. apiType "mis_servicios" (Procedures)
   MIS_SERVICIOS: {
     LIST: (rfc?: string) => (rfc ? `?rfc=${encodeURIComponent(rfc)}` : ""),
