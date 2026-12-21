@@ -53,6 +53,13 @@ export interface TaxpayerGroupsQuery extends TaxpayerListQuery {
   search?: string
   /** Solo gerencia (claim AssignAccountant); el back lo ignora en silencio si no aplica. */
   accountantUserId?: string
+  /**
+   * Descargas SAT del periodo (solo periodos mensuales): `invoices-partial` = facturas emitidas y
+   * recibidas ya cubren el mes completo (aunque falte la cola 1-6 del mes siguiente), `all` = las
+   * cuatro descargas (facturas y retenciones) completas. Entra el contribuyente con AL MENOS UNA
+   * declaración que cumpla. Solo lo acepta declaration-taxpayers (no regularization-taxpayers).
+   */
+  downloads?: "invoices-partial" | "all"
 }
 
 export interface TaxpayerPurchasesQuery extends TaxpayerListQuery {
@@ -83,6 +90,7 @@ function taxpayerGroupsQuery(p: TaxpayerGroupsQuery): string {
   const qs = taxpayerListQuery(p)
   if (p.search) qs.set("search", p.search)
   if (p.accountantUserId) qs.set("accountantUserId", p.accountantUserId)
+  if (p.downloads) qs.set("downloads", p.downloads)
   return `?${qs.toString()}`
 }
 
@@ -133,6 +141,12 @@ export const API_ROUTES = {
     VALIDATE: "/validate",
     /** POST auth (Identity). Re-emite el access token (sliding expiration) con un JWT aún válido. */
     REFRESH: "/refresh",
+    /**
+     * POST auth (Identity), anonimo. Canjea el `?code=` de un solo uso del callback del login externo
+     * (Google/Facebook/Apple, SSO de partners) por el JWT: `{ code }` → `{ token, expiresAt }`. El back lo
+     * manda en vez de `?token=` porque el JWT del Administrador rebasa el límite de URL (431).
+     */
+    EXTERNAL_EXCHANGE: "/external-exchange",
     /** POST auth (Identity), anonimo. Desactiva la cuenta (isActive = 0) validando email + password. */
     DELETE_ACCOUNT: "/delete-account",
   },
@@ -199,6 +213,8 @@ export const API_ROUTES = {
     LIST: "",
     PERFIL: (partnershipId: number) => `/${partnershipId}/perfil`,
     PRECIOS: (partnershipId: number) => `/${partnershipId}/precios`,
+    /** Producto Empleados: cupo de declaraciones anuales por ejercicio (spec-vista-empresarial-empleados §5.2). */
+    PLAN_ANUAL: (partnershipId: number) => `/${partnershipId}/plan-anual`,
     ACTIVACIONES_PENDIENTES: "/activaciones/pendientes",
     ACTIVAR_PERSONA: (partnershipId: number, personId: number) => `/${partnershipId}/personas/${personId}/activar`,
     LOTES: "/lotes",
@@ -214,6 +230,21 @@ export const API_ROUTES = {
     ESTADO_CUENTA_PAGADO: (statementId: number) => `/estados-cuenta/${statementId}/pagado`,
   },
   // "Mi empresa" (portal de la empresa). apiType "empresa" (Procedures)
+  /** Tips fiscales (spec-tips-fiscales §6): cliente (api/tips), catálogo (Fiscal.AdministrarTips) y expediente. */
+  TIPS: {
+    LIST: "",
+    DETAIL: (id: number) => `/${id}`,
+    DISMISS: (id: number) => `/${id}/dismiss`,
+    CATALOG: "/catalog",
+    CATALOG_OPTIONS: "/catalog/options",
+    CATALOG_ITEM: (id: number) => `/catalog/${id}`,
+    CATALOG_ACTIVE: (id: number) => `/catalog/${id}/active`,
+    CATALOG_PREVIEW: "/catalog/preview",
+  },
+  TAXPAYER_TIPS: {
+    LIST: (taxpayerId: number) => `/${taxpayerId}/tips`,
+    EVALUATE: (taxpayerId: number) => `/${taxpayerId}/tips/evaluate`,
+  },
   EMPRESA: {
     RESUMEN: "/resumen",
     PERSONAS: "/personas",
@@ -230,6 +261,12 @@ export const API_ROUTES = {
     SERVICIOS: "/personas/servicios",
     SERVICIOS_CONTRATAR: "/personas/servicios/contratar",
     SERVICIO_BAJA: (subscriptionId: number) => `/personas/servicios/${subscriptionId}/baja`,
+    /** Producto Empleados (spec-vista-empresarial-empleados §5.2). */
+    GASTOS: "/gastos",
+    GASTOS_EXPORTAR: "/gastos/exportar",
+    PERSONA_GASTOS: (personId: number) => `/personas/${personId}/gastos`,
+    RECORDATORIO: "/personas/recordatorio",
+    CONFIGURACION: "/configuracion",
   },
   // Usuarios de mi empresa. apiType "empresa_usuarios" (Identity)
   EMPRESA_USUARIOS: {
@@ -441,6 +478,7 @@ export const API_ROUTES = {
       isIssued?: boolean
       invoiceTypeId?: number
       clasificada?: boolean
+      deduccionPersonal?: boolean
       skip?: number
       take?: number
       sortBy?: "invoiceDate" | "total"
@@ -459,6 +497,7 @@ export const API_ROUTES = {
       if (params.isIssued != null) qs.set("isIssued", String(params.isIssued))
       if (params.invoiceTypeId != null) qs.set("invoiceTypeId", String(params.invoiceTypeId))
       if (params.clasificada != null) qs.set("clasificada", String(params.clasificada))
+      if (params.deduccionPersonal) qs.set("deduccionPersonal", "true")
       qs.set("skip", String(params.skip ?? 0))
       qs.set("take", String(params.take ?? 100))
       if (params.sortBy) qs.set("sortBy", params.sortBy)
@@ -468,10 +507,17 @@ export const API_ROUTES = {
       if (params.includeTotals === false) qs.set("includeTotals", "false")
       return `/${params.declarationId}${params.consulta ? "/consulta" : ""}/invoices?${qs.toString()}`
     },
+    // GET declarations_reports. Ingresos capturados a mano (sin CFDI), sin paginar.
+    MANUAL_INCOMES: (declarationId: number, consulta = false) =>
+      `/${declarationId}${consulta ? "/consulta" : ""}/manual-incomes`,
     // GET declarations_reports. URL SAS de solo lectura (10 min) al XML del CFDI en el Blob, para
     // abrirlo desde la pestaña Comprobantes. Se pide en cada clic: no cachear la URL.
     INVOICE_XML_URL: (params: { declarationId: number; invoiceId: number; consulta?: boolean }) =>
       `/${params.declarationId}${params.consulta ? "/consulta" : ""}/invoices/${params.invoiceId}/xml-url`,
+    // GET declarations_reports. Detalle deserializado de un complemento del CFDI (ecc11/ecc12, nómina);
+    // {typeCode} = `code` de Complements[] en la lista de comprobantes.
+    INVOICE_COMPLEMENT: (params: { declarationId: number; invoiceId: number; typeCode: string; consulta?: boolean }) =>
+      `/${params.declarationId}${params.consulta ? "/consulta" : ""}/invoices/${params.invoiceId}/complements/${encodeURIComponent(params.typeCode)}`,
     // SOLO las constancias de retención del periodo, paginadas sobre su propio
     // universo. Misma forma de respuesta que INVOICES (PagedResult) con
     // esRetencion/totalRetenido/retenciones ya poblados.
@@ -521,6 +567,29 @@ export const API_ROUTES = {
     REOPEN: (declarationId: number) => `/${declarationId}/reopen`,
     // GET · solo lectura. Devuelve `{ url, token }` del reporte del cliente.
     REPORT_LINK: (declarationId: number) => `/${declarationId}/report-link`,
+  },
+  // Declaraciones anuales compradas (Procedures `api/annual-declarations`). apiType
+  // "annual_declarations". Policy Contador.ReadTramites.
+  ANNUAL_DECLARATIONS: {
+    LIST: (q: {
+      year?: number;
+      statusId?: number;
+      accountantUserId?: string;
+      search?: string;
+      skip?: number;
+      take?: number;
+    } = {}) => {
+      const p = new URLSearchParams();
+      if (q.year) p.set("year", String(q.year));
+      if (q.statusId) p.set("statusId", String(q.statusId));
+      if (q.accountantUserId) p.set("accountantUserId", q.accountantUserId);
+      if (q.search) p.set("search", q.search);
+      p.set("skip", String(q.skip ?? 0));
+      p.set("take", String(q.take ?? 50));
+      return `?${p.toString()}`;
+    },
+    // POST multipart · `file` (PDF) y `notes` opcional. Marca Presentada.
+    DOCUMENT: (procedureId: number) => `/${procedureId}/document`,
   },
   SALES_OPS: {
     PROCEDURES: (skip = 0, take = 500) =>
@@ -659,6 +728,10 @@ export const API_ROUTES = {
       `/payments?rfc=${encodeURIComponent(rfc)}&page=${page}&pageSize=${pageSize}`,
     // GET sales_procedures — instrucciones de pago (SPEI/OXXO) de una venta Open.
     PAYMENT_INSTRUCTIONS: (saleId: number) => `/payments/${saleId}/payment-instructions`,
+    // sales_procedures — modo secuencial 612: elección definitiva "esperar" / "de golpe" tras comprar.
+    // POST registra la elección (409 = ya elegida); GET lista las pendientes del usuario.
+    REGULARIZATION_CHOICE: "/regularization-choice",
+    REGULARIZATION_CHOICE_PENDING: "/regularization-choice/pending",
   },
   // GET classification_rules_admin — overrides de deducibilidad forzada (solo lectura, rol Admin).
   CLASSIFICATION_RULES_ADMIN: {
@@ -710,6 +783,18 @@ export const API_ROUTES = {
     COMMENTS: (declarationId: number) => `/${declarationId}/comments`,
     COMMENTS_READ: (declarationId: number) => `/${declarationId}/comments/read`,
     RECALCULATE: "/recalculate",
+    // GET solo lectura: ¿el contador puede correr el Recalcular completo de esta declaración? (límite por Claude)
+    RECALCULATE_CAN_RUN: (declarationId: number) =>
+      `/recalculate/puede-ejecutar?declarationId=${declarationId}`,
+    THIRD_PARTY_INVOICES: (declarationId: number) =>
+      `/${declarationId}/third-party-invoices`,
+    THIRD_PARTY_INVOICE: (declarationId: number, invoiceId: number) =>
+      `/${declarationId}/third-party-invoices/${invoiceId}`,
+    MANUAL_INCOMES: (declarationId: number) => `/${declarationId}/manual-incomes`,
+    MANUAL_INCOME: (declarationId: number, id: number) => `/${declarationId}/manual-incomes/${id}`,
+    // Un CFDI, un régimen: asigna la factura al régimen de la declaración.
+    ASSIGN_INVOICE_REGIME: (declarationId: number, invoiceId: number) =>
+      `/${declarationId}/invoices/${invoiceId}/assign-regime`,
     ISSUED_INVOICES_DECLARATION: (p: DeclarationPeriodInvoicesParams) =>
       `/issued-invoices-declaration${periodInvoicesQuery(p)}`,
     RECEIVED_INVOICES_DECLARATION: (p: DeclarationPeriodInvoicesParams) =>
@@ -744,6 +829,10 @@ export const API_ROUTES = {
         periodMonth: undefined,
       })}`,
     UPLOAD_DOCUMENT: (declarationId: number) => `/${declarationId}/upload-document`,
+    // Comprobante de pago a mano (multipart, campo `file`): para periodos ≤2024 que el SAT no deja consultar. No cambia
+    // el estatus; marca la declaración como pagada y destraba la cadena del modo secuencial 612.
+    // Policy Contador.UpdateDeclaracionEstatus.
+    PAYMENT_RECEIPT: (declarationId: number) => `/${declarationId}/payment-receipt`,
     // Presentación autorizada (GO, claim Operaciones.ForcePostDeclaration): encola en su cola de
     // posteo aunque no cumpla pago/descargas/historial. El autorizador es el usuario del token.
     FORCE_POST: (declarationId: number) => `/${declarationId}/force-post`,
@@ -925,6 +1014,29 @@ export const API_ROUTES = {
     EXPORT: (query: string) => `/export${query ? `?${query}` : ""}`,
     HISTORY: (id: number) => `/${id}/history`,
   },
+  // apiType "special_downloads". Policy Operaciones.RunSpecialDownload. LIST arma page/pageSize y `q` (RFC) opcional.
+  SPECIAL_DOWNLOADS: {
+    TAXPAYER: (rfc: string) => `/taxpayer/${encodeURIComponent(rfc)}`,
+    CREATE: "",
+    LIST: (p: { q?: string; page: number; pageSize: number }) => {
+      const qs = new URLSearchParams({ page: String(p.page), pageSize: String(p.pageSize) });
+      if (p.q) qs.set("q", p.q);
+      return `?${qs.toString()}`;
+    },
+  },
+  // apiType "staging_simulator". Policy Developer.UseStagingSimulator + ambiente (404 si está apagado: Production o
+  // cadenas SQL "prod"). Fabrica acuse leído, línea de captura y pago para probar sin presentar ante el SAT.
+  STAGING_SIMULATOR: {
+    STATUS: "/status",
+    DECLARATIONS: (rfc: string, year?: number) =>
+      `/taxpayers/${encodeURIComponent(rfc)}/declarations${year ? `?year=${year}` : ""}`,
+    PRESENT: (id: number) => `/declarations/${id}/present`,
+    PAY: (id: number) => `/declarations/${id}/pay`,
+    UNPAID: (id: number) => `/declarations/${id}/unpaid`,
+    REVERT: (id: number) => `/declarations/${id}/revert`,
+    RELEASE: "/release",
+    WATCHER_DRY_RUN: "/watcher-dry-run",
+  },
   // apiType "fixed_assets" (Procedures). Activos fijos del 612: catálogo de tipos, lista del
   // contribuyente (con su origen en la declaración), alta manual, cambios (tipo, estatus, descripción)
   // y baja (venta o pérdida): POST crea o corrige la baja, DELETE la revierte (vuelve a Confirmado).
@@ -980,6 +1092,42 @@ export const API_ROUTES = {
     // GET cancellations_reports · bitácora del RFC: TaxpayerDeactivation + DeclarationLog con Source gerencia-%.
     HISTORY: (taxpayerId: number, skip = 0, take = 100) =>
       `/history?taxpayerId=${taxpayerId}&skip=${skip}&take=${take}`,
+  },
+  // Canje de SAC por baja de régimen. apiType "regime_cancellations" (Procedures).
+  // Lectura: ServicioCliente.ReadRegimeCancelled · opciones y canje: ServicioCliente.RedeemRegimeCancelled.
+  REGIME_CANCELLATIONS: {
+    // GET · maestro: una fila por contribuyente. status = pending | redeemed | all; q = RFC / correo / nombre.
+    TAXPAYERS: (p: { status: string; q?: string; page: number; pageSize: number }) => {
+      const qs = new URLSearchParams({ status: p.status, page: String(p.page), pageSize: String(p.pageSize) })
+      if (p.q) qs.set("q", p.q)
+      return `/taxpayers?${qs.toString()}`
+    },
+    // GET · créditos cancelados (pendientes y canjeados) de un contribuyente.
+    CREDITS: (taxpayerId: number) => `?status=all&taxpayerId=${taxpayerId}&page=1&pageSize=100`,
+    // GET · opciones válidas hoy para una declaración cancelada (mismas reglas del canje).
+    OPTIONS: (declarationId: number) => `/${declarationId}/options`,
+    // POST · canje. Una sola vez por declaración (409 REGIME_CANCELLATION_ALREADY_REDEEMED).
+    REDEEM: (declarationId: number) => `/${declarationId}/redeem`,
+  },
+  // Modo de regularización 612 que SAC ve y cambia (apiType "regularization_modes"). Claims
+  // ServicioCliente.ReadRegularizationMode / ServicioCliente.ChangeRegularizationMode.
+  REGULARIZATION_MODES: {
+    // GET · maestro por venta y régimen con elección del cliente. mode = Sequential | AllAtOnce; onlyChanged = solo los que SAC cambió.
+    LIST: (p: { rfc?: string; mode?: string; onlyChanged?: boolean; page: number; pageSize: number }) => {
+      const qs = new URLSearchParams({ page: String(p.page), pageSize: String(p.pageSize) })
+      if (p.rfc) qs.set("rfc", p.rfc)
+      if (p.mode) qs.set("mode", p.mode)
+      if (p.onlyChanged) qs.set("onlyChanged", "true")
+      return `?${qs.toString()}`
+    },
+    // GET · seguimiento: ventas con meses en espera cuyo cliente aún no eligió (no se ejecutan; SAC no elige por él).
+    PENDING_CHOICES: (rfc?: string) => (rfc ? `/pending-choices?rfc=${encodeURIComponent(rfc)}` : "/pending-choices"),
+    // GET · historial de cambios de una venta y régimen (con el modo que eligió originalmente el cliente).
+    HISTORY: (saleId: number, taxRegimeId: number) => `/${saleId}/${taxRegimeId}/history`,
+    // GET · vista previa del cambio (no escribe): meses que se frenan, se sueltan o no se pueden tocar.
+    PREVIEW: (saleId: number, taxRegimeId: number, mode: string) => `/${saleId}/${taxRegimeId}/preview?mode=${encodeURIComponent(mode)}`,
+    // POST · `{ mode, reason }`. 403 = cambio apagado en el ambiente; 409 = el cliente no ha elegido o ya está en ese modo.
+    CHANGE: (saleId: number, taxRegimeId: number) => `/${saleId}/${taxRegimeId}/change`,
   },
   // Baja lógica de contribuyente (Identity, origin/dev) extendida para gerencia comercial.
   // apiType "taxpayer_deactivation". Claims Contador.DeactivateTaxpayer o GerenciaComercial.CancelCliente.

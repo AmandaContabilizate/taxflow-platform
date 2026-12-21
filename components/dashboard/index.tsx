@@ -9,8 +9,7 @@ import { DashboardHeader } from './header'
 import NotificationCenterPage from '@/app/dashboard/notificaciones/page'
 import { NotificationBell } from '@/components/notifications/NotificationBell'
 import { PushNotificationPrompt } from './PushNotificationPrompt'
-import { FloatingContadorButton } from './FloatingContadorButton'
-import { FloatingReferidosButton } from './FloatingReferidosButton'
+import { FloatingActions } from './floating-actions'
 import { DISPLAY, TITLES, normalizeRole } from './constants'
 import { PermissionsProvider } from './permissions'
 import { DashboardQueryProvider } from './query-provider'
@@ -18,6 +17,7 @@ import { Sidebar } from './sidebar'
 import { HelpButton } from './tutorial/HelpButton'
 import { TutorialProvider } from './tutorial/TutorialProvider'
 import { PostLoginRedirect } from './post-login-redirect'
+import { RegularizationModeGate } from './regularization-mode-gate'
 import type { DashboardProps, Screen } from './types'
 import { useUrlState } from './url-state'
 import { SeasonalProvider } from '@/components/seasonal/SeasonalProvider'
@@ -36,7 +36,9 @@ import {
   DeclaracionesScreen,
   DeclaracionesRechazadasScreen,
   DeclaracionesPorPresentarScreen,
+  DeclaracionesAnualesScreen,
   MonitorDescargasScreen,
+  SimuladorStgScreen,
   AsignacionesScreen,
   CodigosDescuentoScreen,
   ProductosScreen,
@@ -62,6 +64,7 @@ import {
   EmpresaFacturacionScreen,
   EmpresasVistaScreen,
   EmpresaUsuariosScreen,
+  EmpresaGastosScreen,
   VentasPorActivarScreen,
   MisClientesScreen,
   NotificacionesScreen,
@@ -75,7 +78,9 @@ import {
   ReferidosScreen,
   ProximamenteScreen,
   ReglasDeducibilidadScreen,
+  TipsFiscalesScreen,
   ActividadesPendientesScreen,
+  DescargaEspecialScreen,
   RegularizacionesScreen,
   RenovacionesScreen,
   RolesScreen,
@@ -94,7 +99,9 @@ const WIDE_SCREENS = new Set<Screen>([
   'operaciones',
   'declaraciones-rechazadas',
   'declaraciones-por-presentar',
+  'declaraciones-anuales',
   'monitor-descargas',
+  'simulador-stg',
   'cancelaciones',
   'declaraciones-futuras',
   'ventas-por-activar',
@@ -114,6 +121,7 @@ const WIDE_SCREENS = new Set<Screen>([
   'roles',
   'reglas-deducibilidad',
   'actividades-pendientes',
+  'descarga-especial',
   'plan',
   'home',
   'vista-fiscal',
@@ -151,6 +159,9 @@ export default function Dashboard({ fullName, email, rfc, role, permissions, use
 
   useEffect(() => {
     if (isScreen(fromUrl)) return
+    // En la hidratación `fromUrl` sale vacío (snapshot de servidor) aunque la URL ya traiga `s`: sin esta
+    // revisión se pisaba un deep link (p. ej. abrir "Solicitar descarga" en otra pestaña) con la pantalla guardada.
+    if (isScreen(new URLSearchParams(window.location.search).get('s'))) return
     const saved = localStorage.getItem('dashboard-screen')
     if (isScreen(saved) && saved !== 'home') setParams({ s: saved }, { replace: true })
   }, [fromUrl, setParams])
@@ -172,6 +183,28 @@ export default function Dashboard({ fullName, email, rfc, role, permissions, use
   const go = (s: Screen) => {
     setParams({
       s,
+      rfc: null,
+      regimen: null,
+      decl: null,
+      year: null,
+      period: null,
+      status: null,
+      skip: null,
+      pmode: null,
+      pyear: null,
+      pmonth: null,
+      estatus: null,
+      tip: null,
+    })
+    setMobileOpen(false)
+    window.scrollTo(0, 0)
+  }
+
+  // Tips fiscales (spec-tips-fiscales §6): el detalle lleva el id en la URL (?s=tip-detail&tip=123).
+  const openTip = (tipId: number) => {
+    setParams({
+      s: 'tip-detail',
+      tip: tipId,
       rfc: null,
       regimen: null,
       decl: null,
@@ -212,6 +245,8 @@ export default function Dashboard({ fullName, email, rfc, role, permissions, use
       openMobileMenu={() => setMobileOpen(true)}
     >
       {isClient && <PostLoginRedirect go={go} />}
+      {/* Modo secuencial 612: diálogo no cerrable hasta que el cliente elija esperar / de golpe. */}
+      {isClient && <RegularizationModeGate />}
       <div
         className={`grid min-h-screen transition-all duration-300 ${sidebarCollapsed ? 'lg:grid-cols-[80px_1fr]' : 'lg:grid-cols-[260px_1fr]'}`}
         style={{ background: 'var(--background)', color: 'var(--foreground)' }}>
@@ -296,8 +331,7 @@ export default function Dashboard({ fullName, email, rfc, role, permissions, use
           </div>
 
           <PushNotificationPrompt userId={userId} />
-          {isClient && <FloatingContadorButton />}
-          {isClient && <FloatingReferidosButton go={go} hidden={screen === 'referidos'} />}
+          {isClient && <FloatingActions go={go} showReferidos={screen !== 'referidos'} />}
 
           <ScreenRouter
             screen={screen}
@@ -317,6 +351,8 @@ export default function Dashboard({ fullName, email, rfc, role, permissions, use
             autoOpenPlanPicker={autoOpenPlanPicker}
             onPlanPickerHandled={() => setAutoOpenPlanPicker(false)}
             goToPlanPicker={goToPlanPicker}
+            openTip={openTip}
+            tipId={Number(params.get('tip')) || null}
           />
         </main>
       </div>
@@ -347,9 +383,13 @@ interface RouterProps {
   autoOpenPlanPicker: boolean;
   onPlanPickerHandled: () => void;
   goToPlanPicker: () => void;
+  /** Tips fiscales: abre el detalle con ?tip=id. */
+  openTip: (tipId: number) => void;
+  /** Id del tip abierto (?tip=). */
+  tipId: number | null;
 }
 
-function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, onLogout, signingOut, role, permissions, userId, phoneNumber, emailChangeBlockedBy, autoOpenPlanPicker, onPlanPickerHandled, goToPlanPicker }: RouterProps) {
+function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, onLogout, signingOut, role, permissions, userId, phoneNumber, emailChangeBlockedBy, autoOpenPlanPicker, onPlanPickerHandled, goToPlanPicker, openTip, tipId }: RouterProps) {
   const roleKey = normalizeRole(role);
   const isGuest = roleKey === 'guest';
 
@@ -367,6 +407,7 @@ function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, o
         signingOut={signingOut}
         role={null}
         isClient={isGuest}
+        showCompanyCard={permissions.includes('Empresa.VerFacturacion')}
         // Autobaja solo para roles cliente (Guest y Employee, igual que Jwt:Session:ClientRoles del
         // back). Employee se revisa crudo: normalizeRole lo manda a 'administrator'.
         canSelfDeactivate={isGuest || (role ?? '').trim().toLowerCase() === 'employee'}
@@ -410,10 +451,13 @@ function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, o
       return <EmpresaDiagnosticoScreen />;
     }
     if (screen === 'empresa-facturacion') {
-      return <EmpresaFacturacionScreen />;
+      return <EmpresaFacturacionScreen go={go} />;
     }
     if (screen === 'empresa-usuarios') {
       return <EmpresaUsuariosScreen />;
+    }
+    if (screen === 'empresa-gastos') {
+      return <EmpresaGastosScreen canExport={permissions.includes('Empresa.Exportar')} />;
     }
     if (screen === 'home') {
       // Cada dashboard tiene su propio permiso (Dashboard.*), administrable por rol.
@@ -456,6 +500,10 @@ function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, o
     }
     if (screen === 'monitor-descargas') {
       return <MonitorDescargasScreen />
+    }
+    if (screen === 'simulador-stg') {
+      // La pantalla valida el claim por dentro (NoAccessState): `?s=simulador-stg` a mano no abre nada.
+      return <SimuladorStgScreen />
     }
     if (screen === 'cancelaciones') {
       // La pantalla valida los claims por dentro (NoAccessState): `?s=cancelaciones` a mano no abre nada.
@@ -541,6 +589,10 @@ function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, o
       // Hub de configuración: cada card/tab se pinta según los claims Sistema.*
       return <ConfiguracionScreen permissions={permissions} />;
     }
+    if (screen === 'declaraciones-anuales') {
+      // La pantalla valida Contador.ReadTramites por dentro (NoAccessState).
+      return <DeclaracionesAnualesScreen permissions={permissions} />;
+    }
     if (screen === 'equipo-operaciones') {
       // Carga por contador + invitación de contadores (gerencia de contabilidad).
       return <EquipoOperacionesScreen permissions={permissions} />;
@@ -551,8 +603,14 @@ function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, o
     if (screen === 'reglas-deducibilidad') {
       return <ReglasDeducibilidadScreen />;
     }
+    if (screen === 'tips-fiscales') {
+      return <TipsFiscalesScreen />;
+    }
     if (screen === 'actividades-pendientes') {
       return <ActividadesPendientesScreen permissions={permissions} />;
+    }
+    if (screen === 'descarga-especial') {
+      return <DescargaEspecialScreen />;
     }
     if (screen === 'marketing' || screen === 'notificaciones') {
       return <NotificacionesScreen />;
@@ -579,6 +637,7 @@ function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, o
         <HomeScreen
           go={go}
           firstName={firstName}
+          openTip={openTip}
         />
       );
     case 'vista-fiscal':
@@ -598,9 +657,9 @@ function ScreenRouter({ screen, go, rfc, fullName, email, firstName, initials, o
     case 'estatussat':
       return <EstatusSatScreen go={go} />;
     case 'aprende':
-      return <AprendeScreen go={go} />;
+      return <AprendeScreen go={go} openTip={openTip} />;
     case 'tip-detail':
-      return <TipDetailScreen go={go} />;
+      return <TipDetailScreen go={go} tipId={tipId} />;
     case 'tramites':
       return <TramitesScreen onContratar={goToPlanPicker} go={go} />;
     case 'plan':

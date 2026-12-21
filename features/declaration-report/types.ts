@@ -31,6 +31,32 @@ export const DECLARATION_STATUS = {
   REOPENED: 17,
 } as const
 
+/** Desglose de un impuesto en "Si pagas hoy" (pesos enteros). */
+export interface LatePaymentTax {
+  tax: number
+  update: number
+  surcharges: number
+  total: number
+}
+
+/** Estimado de actualización y recargos si se paga hoy; null cuando no aplica. */
+export interface LatePayment {
+  /** yyyy-MM-dd */
+  paymentDate: string
+  /** yyyy-MM-dd */
+  dueDate: string
+  updateFactor: number
+  surchargeMonths: number
+  surchargeRate: number
+  isr: LatePaymentTax | null
+  iva: LatePaymentTax | null
+  totalTax: number
+  totalUpdate: number
+  totalSurcharges: number
+  totalToPay: number
+  warnings: string[]
+}
+
 /** Espejo de `DeclarationReportDto`. */
 export interface DeclarationReport {
   declarationId: number
@@ -67,6 +93,9 @@ export interface DeclarationReport {
   ivaRetenido: Money
   isrRetenido: Money
   personalDeductions: Money
+  /** 612 médico: servicios exentos de IVA; el IVA no se muestra. */
+  ivaNoAplica?: boolean
+  ivaNoAplicaActividad?: string | null
   /** `DeclarationSummary.RawIvaJson` deserializado. Sin tipar: cambia por régimen. */
   ivaDetail: unknown
   /** `DeclarationSummary.RawIsrJson` deserializado. Sin tipar: cambia por régimen. */
@@ -74,6 +103,7 @@ export interface DeclarationReport {
   submittedAt: string | null
   /** Acuse del SAT (solo si ya se presentó); NO es el reporte de esta pantalla. */
   acknowledgmentPdfUrl: string | null
+  latePayment?: LatePayment | null
 }
 
 /** Espejo de `DeclarationReportActionResultDto`. */

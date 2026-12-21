@@ -10,10 +10,12 @@ import {
   Ban,
   ClipboardList,
   CloudDownload,
+  FlaskConical,
   DollarSign,
   FilePlus,
   FilePlus2,
   FileText,
+  Download,
   FolderLock,
   Gem,
   HelpCircle,
@@ -30,7 +32,7 @@ import {
   Receipt,
   RefreshCw,
   RotateCcw,
-  ScanLine,
+  // ScanLine, // icono de 'Foto → Facturas' (george), oculto del menú de cliente hasta que se active la función
   Settings,
   ShieldAlert,
   ShieldCheck,
@@ -64,8 +66,8 @@ export const TITLES: Record<Screen, [string, string]> = {
   estatussat: ['Estatus ante SAT', 'Monitoreo continuo de listas y cumplimiento'],
   'estatus-sat': ['Conecta tu SAT', 'Vincula tu RFC para activar tu información fiscal'],
   'centro-notificaciones': ['Centro de Notificaciones', 'Tus avisos fiscales, pre-reportes contables y alertas del sistema'],
-  aprende: ['Aprende', 'Lecciones cortas para entender tus impuestos'],
-  'tip-detail': ['Lección', 'Aprende algo útil en pocos minutos'],
+  aprende: ['Tips fiscales', 'Recomendaciones según tu régimen y lecciones cortas para entender tus impuestos'],
+  'tip-detail': ['Tip fiscal', 'Qué vimos y qué puedes hacer'],
   tramites: ['Trámites adicionales', 'Servicios extra que puedes contratar cuando los necesites'],
   plan: ['Mi plan', 'Tu suscripción y opciones de pago'],
   ayuda: ['Ayuda y tutoriales', 'Aprende a tu ritmo, paso a paso'],
@@ -119,18 +121,28 @@ export const TITLES: Record<Screen, [string, string]> = {
   'empresa-diagnostico': ['Diagnóstico fiscal', 'Tablero consolidado del ecosistema. El semáforo es orientativo y no sustituye una evaluación fiscal especializada'],
   'empresa-facturacion': ['Facturación', 'Estados de cuenta mensuales y pagos de tu empresa'],
   'empresa-usuarios': ['Usuarios de mi empresa', 'Quién entra al portal de tu empresa y con qué rol'],
+  'empresa-gastos': ['Gastos deducibles', 'Deducciones personales de tus empleados agrupadas por categoría. Nunca facturas, proveedores ni ingresos'],
   'reglas-deducibilidad': [
     'Deducibilidad forzada',
     'Overrides de deducibilidad por clave producto/servicio: quién los puso, para quién y por qué',
   ],
+  'tips-fiscales': ['Tips fiscales', 'Catálogo de tips por régimen: plantillas, reglas, severidad y activación'],
   marketing: ['Marketing & Difusión', 'Envío masivo de notificaciones Push'],
   'monitor-descargas': [
     'Monitor de descargas',
     'Descargas SAT en curso y las que cerraron en las últimas 24 horas, por estatus',
   ],
+  'simulador-stg': [
+    'Simulador STG',
+    'Simula presentaciones, pagos y acuses del SAT en STG para probar sin presentar ante el SAT',
+  ],
   'actividades-pendientes': [
     'Actividades pendientes',
     'Contribuyentes con regímenes de baja sin actividades o actividades sin régimen',
+  ],
+  'descarga-especial': [
+    'Descarga especial',
+    'Pide al SAT facturas o retenciones de un RFC en un rango de fechas y revisa quién las solicitó',
   ],
 }
 
@@ -140,7 +152,8 @@ const GUEST_NAV: NavDef[] = [
   { id: 'diagnostico', label: 'Diagnóstico', Icon: Stethoscope, hint: 'Tu situación fiscal' },
   { id: 'declaraciones', label: 'Declaraciones', Icon: FileText, hint: 'Tus impuestos del mes' },
   { id: 'facturas', label: 'Facturación', Icon: FilePlus, hint: 'Emite y revisa facturas' },
-  { id: 'george', label: 'Recibos → Facturas', Icon: Receipt, hint: 'Convierte recibos en facturas' },
+  // Oculto del menú de cliente hasta activar la función (george); descomentar para volver a mostrarlo.
+  // { id: 'george', label: 'Recibos → Facturas', Icon: Receipt, hint: 'Convierte recibos en facturas' },
   { id: 'documentos', label: 'Bóveda', Icon: FolderLock, hint: 'Tu bóveda digital de CFDI y constancias' },
   { id: 'centro-notificaciones', label: 'Notificaciones', Icon: Bell, hint: 'Tus avisos y notificaciones' },
   { id: 'tramites', label: 'Trámites', Icon: FilePlus2, hint: 'Servicios extra' },
@@ -163,8 +176,11 @@ export const GUEST_NAV_GROUPED: NavSection[] = [
       { id: 'estatussat', label: 'Estatus SAT', Icon: Activity, hint: 'Monitoreo SAT' },
       { id: 'declaraciones', label: 'Declaraciones', Icon: FileText, hint: 'Tus impuestos del mes' },
       { id: 'facturas', label: 'Facturación', Icon: FilePlus, hint: 'Emite y revisa facturas' },
-      { id: 'george', label: 'Foto → Facturas', Icon: ScanLine, hint: 'Convierte fotos de recibos en facturas', badge: 'Pronto' },
+      // Oculto del menú de cliente hasta activar la función (george); descomentar (y el import ScanLine) para volver a mostrarlo.
+      // { id: 'george', label: 'Foto → Facturas', Icon: ScanLine, hint: 'Convierte fotos de recibos en facturas', badge: 'Pronto' },
       { id: 'documentos', label: 'Bóveda', Icon: FolderLock, hint: 'Tu bóveda digital de CFDI y constancias' },
+      // Tips fiscales por régimen (spec-tips-fiscales §6): pantalla `aprende` con pestañas "Para ti" y "Aprende".
+      { id: 'aprende', label: 'Tips fiscales', Icon: Lightbulb, hint: 'Recomendaciones para tu situación' },
     ]
   },
   {
@@ -416,6 +432,8 @@ const EMPRESA_FACTURACION_ITEM: NavDef = {
   label: 'Facturación',
   Icon: Receipt,
   hint: 'Estados de cuenta y pagos',
+  // Decisión 2026-12-08: fuera del menú lateral; se abre desde la tarjeta "Mi empresa" de Mi cuenta.
+  sidebarHidden: true,
 }
 const EMPRESA_USUARIOS_ITEM: NavDef = {
   id: 'empresa-usuarios',
@@ -423,11 +441,39 @@ const EMPRESA_USUARIOS_ITEM: NavDef = {
   Icon: UserCog,
   hint: 'Quién entra y con qué rol',
 }
+// Producto Empleados (spec-vista-empresarial-empleados §6): única pantalla nueva del portal.
+const EMPRESA_GASTOS_ITEM: NavDef = {
+  id: 'empresa-gastos',
+  label: 'Gastos deducibles',
+  Icon: Receipt,
+  hint: 'Deducciones de tus empleados, agrupadas y anónimas',
+}
+
+/**
+ * Producto del perfil de empresa que muestra cada opción de MI EMPRESA (1 Contabilízate · 2 Empleados · 3 ambos).
+ * Las opciones que no están aquí se muestran con cualquier producto. Se evalúa además del claim.
+ */
+export const MODULE_PRODUCT: Record<string, 1 | 2> = {
+  'empresa-diagnostico': 1,
+  'empresa-gastos': 2,
+}
+
+/** Etiquetas que cambian con el producto Empleados (misma pantalla, otro vocabulario). */
+const EMPLEADOS_LABELS: Record<string, string> = {
+  'empresa-personas': 'Empleados',
+}
 const REGLAS_DEDUCIBILIDAD_ITEM: NavDef = {
   id: 'reglas-deducibilidad',
   label: 'Deducibilidad forzada',
   Icon: ShieldAlert,
   hint: 'Overrides por clave producto/servicio',
+}
+// Catálogo de tips fiscales por régimen (spec-tips-fiscales §6). Abre con Fiscal.AdministrarTips.
+const TIPS_FISCALES_ITEM: NavDef = {
+  id: 'tips-fiscales',
+  label: 'Tips fiscales',
+  Icon: Lightbulb,
+  hint: 'Catálogo de tips por régimen: plantillas y reglas',
 }
 const ACTIVIDADES_PENDIENTES_ITEM: NavDef = {
   id: 'actividades-pendientes',
@@ -440,6 +486,18 @@ const MONITOR_DESCARGAS_ITEM: NavDef = {
   label: 'Monitor de descargas',
   Icon: CloudDownload,
   hint: 'Descargas SAT por estatus',
+}
+const DESCARGA_ESPECIAL_ITEM: NavDef = {
+  id: 'descarga-especial',
+  label: 'Descarga especial',
+  Icon: Download,
+  hint: 'Descarga SAT puntual por RFC y rango',
+}
+const SIMULADOR_STG_ITEM: NavDef = {
+  id: 'simulador-stg',
+  label: 'Simulador STG',
+  Icon: FlaskConical,
+  hint: 'Simula presentaciones y pagos sin tocar el SAT',
 }
 const MARKETING_ITEM: NavDef = NOTIFICACIONES_ITEM
 
@@ -461,6 +519,7 @@ export const ROLE_NAV: Record<RoleKey, NavDef[]> = {
     ASIGNACIONES_ITEM,
     ROLES_ITEM,
     MONITOR_DESCARGAS_ITEM,
+    SIMULADOR_STG_ITEM,
   ],
   // Administración del negocio: ve TODOS los módulos del sistema.
   // Se llena debajo de MASTER_NAV_SECTIONS para derivarse del mapa maestro
@@ -574,7 +633,7 @@ export const MASTER_NAV_SECTIONS: NavSection[] = [
   // Portal de la empresa (solo aparece con claims Empresa.*; los internos no los tienen).
   {
     section: 'MI EMPRESA',
-    items: [EMPRESA_RESUMEN_ITEM, EMPRESA_PERSONAS_ITEM, EMPRESA_INVITACIONES_ITEM, EMPRESA_CARGA_MASIVA_ITEM, EMPRESA_DIAGNOSTICO_ITEM, EMPRESA_FACTURACION_ITEM, EMPRESA_USUARIOS_ITEM, PARTNERSHIP_ITEM],
+    items: [EMPRESA_RESUMEN_ITEM, EMPRESA_PERSONAS_ITEM, EMPRESA_INVITACIONES_ITEM, EMPRESA_CARGA_MASIVA_ITEM, EMPRESA_DIAGNOSTICO_ITEM, EMPRESA_GASTOS_ITEM, EMPRESA_FACTURACION_ITEM, EMPRESA_USUARIOS_ITEM, PARTNERSHIP_ITEM],
   },
   {
     section: 'VENTAS',
@@ -608,7 +667,9 @@ export const MASTER_NAV_SECTIONS: NavSection[] = [
       TRAMITES_ADICIONALES_ITEM,
       DECLARACIONES_ANUALES_ITEM,
       REGLAS_DEDUCIBILIDAD_ITEM,
+      TIPS_FISCALES_ITEM,
       ACTIVIDADES_PENDIENTES_ITEM,
+      DESCARGA_ESPECIAL_ITEM,
     ],
   },
   {
@@ -632,7 +693,7 @@ export const MASTER_NAV_SECTIONS: NavSection[] = [
   {
     section: 'SISTEMA',
     // Partnership (CORS/llaves/logins) vive en MI EMPRESA; aquí ya no, o saldría dos veces.
-    items: [ROLES_ITEM, CATALOGOS_ITEM, CONFIGURACION_ITEM, MONITOR_DESCARGAS_ITEM],
+    items: [ROLES_ITEM, CATALOGOS_ITEM, CONFIGURACION_ITEM, MONITOR_DESCARGAS_ITEM, SIMULADOR_STG_ITEM],
   },
 ]
 
@@ -676,6 +737,9 @@ export const MODULE_CLAIMS: Record<string, string[]> = {
     'GerenciaComercial.CancelDeclaraciones',
     'GerenciaComercial.CancelCliente',
     'GerenciaComercial.ReactivarCancelaciones',
+    // Canje de SAC por baja de régimen (sub-módulo cancelaciones/canje-baja-regimen, rol SacManager).
+    'ServicioCliente.ReadRegimeCancelled',
+    'ServicioCliente.RedeemRegimeCancelled',
   ],
   comisiones: [
     'Comercial.ReadOwnCommissions',
@@ -719,6 +783,8 @@ export const MODULE_CLAIMS: Record<string, string[]> = {
   'empresa-diagnostico': ['Empresa.VerExpediente'],
   'empresa-facturacion': ['Empresa.VerFacturacion'],
   'empresa-usuarios': ['Empresa.AdministrarUsuarios'],
+  // Producto Empleados: el claim abre la pantalla; MODULE_PRODUCT la oculta si la empresa no tiene el producto.
+  'empresa-gastos': ['Empresa.VerGastosDeducibles'],
   // Integraciones: abre la pantalla cualquiera de sus permisos (CORS/llaves SSO, API keys, webhooks,
   // contribuyentes ligados). Cada pestaña se muestra según su propio claim.
   partnership: ['Empresa.Integraciones', 'Empresa.IntegracionesApiKeys', 'Empresa.IntegracionesWebhooks', 'Empresa.IntegracionesContribuyentes'],
@@ -735,11 +801,17 @@ export const MODULE_CLAIMS: Record<string, string[]> = {
   // El endpoint solo exige rol Admin (sin claim propio, ver E10 back): igual que
   // Catálogos, el módulo queda oculto hasta que se seedee este claim para Admin.
   'reglas-deducibilidad': ['Admin.ReadDeductibilityOverrides'],
+  // Catálogo de tips fiscales (spec-tips-fiscales §6): departamento tips-fiscales.
+  'tips-fiscales': ['Fiscal.AdministrarTips'],
   // Bandeja global (sin alcance de cartera) del Gerente de Operaciones. Asignar desde ahí abre el modal
   // de Mis clientes, que además exige AccountingManager.GetRegimeActivities.
   'actividades-pendientes': ['Operaciones.ReadActividadesPendientes'],
+  'descarga-especial': ['Operaciones.RunSpecialDownload'],
   // Monitor de descargas SAT: claim sembrado SOLO al rol Developer (ni Administrator lo trae).
   'monitor-descargas': ['Developer.ReadDownloadMonitor'],
+  // Simulador de STG: el claim solo se asigna (Developer y Gerencia Contable) en bases que no son de producción, y el
+  // backend además falla cerrado por ambiente (404). Abre la pantalla.
+  'simulador-stg': ['Developer.UseStagingSimulator'],
   // Carga y avance por contador; solo gerencia de contabilidad (y superusuarios).
   'equipo-operaciones': ['GerenciaContable.ReadEquipoOperaciones'],
   // Hub de configuración: el menú abre con cualquiera; cada card/tab exige el suyo.
@@ -766,21 +838,31 @@ export const MODULE_CLAIMS: Record<string, string[]> = {
  * fijo; los roles internos derivan el menú de los PERMISOS del token contra
  * MODULE_CLAIMS (Dashboard siempre visible). Las secciones vacías se ocultan.
  */
-export function roleNavSections(roleKey: RoleKey, permissions: string[] = []): NavSection[] {
+export function roleNavSections(roleKey: RoleKey, permissions: string[] = [], companyProduct: 1 | 2 | 3 | null = null): NavSection[] {
   if (roleKey === 'guest') return GUEST_NAV_GROUPED
   const perms = new Set(permissions)
   const byClaims = (id: string) => MODULE_CLAIMS[id]?.some((c) => perms.has(c)) ?? false
+  // Producto Empleados (spec-vista-empresarial-empleados §6): una sola sección MI EMPRESA; el producto del perfil
+  // decide qué opciones aparecen y, con Empleados, "Personas vinculadas" se llama "Empleados". Sin producto
+  // cargado aún (null) se muestran solo las comunes a los dos productos.
+  const byProduct = (id: string) => {
+    const required = MODULE_PRODUCT[id]
+    if (!required) return true
+    if (companyProduct === 3) return true
+    return companyProduct === required
+  }
+  const relabel = (i: NavDef): NavDef => (companyProduct === 2 && EMPLEADOS_LABELS[i.id] ? { ...i, label: EMPLEADOS_LABELS[i.id] } : i)
   if (roleKey === 'external-provider') {
     // AdminPartnership: su nav fijo (Dashboard + Partnership, aunque el token aún no traiga claims)
     // más el portal "Mi empresa" que le den sus claims Empresa.*.
     const fixed = new Set(ROLE_NAV['external-provider'].map((i) => i.id))
     return MASTER_NAV_SECTIONS
-      .map((s) => ({ ...s, items: s.items.filter((i) => fixed.has(i.id) || byClaims(i.id)) }))
+      .map((s) => ({ ...s, items: s.items.filter((i) => !i.sidebarHidden && (fixed.has(i.id) || byClaims(i.id)) && byProduct(i.id)).map(relabel) }))
       .filter((s) => s.items.length > 0)
   }
   const visible = (id: string) => id === 'home' || id === 'centro-notificaciones' || byClaims(id)
   return MASTER_NAV_SECTIONS
-    .map((s) => ({ ...s, items: s.items.filter((i) => visible(i.id)) }))
+    .map((s) => ({ ...s, items: s.items.filter((i) => !i.sidebarHidden && visible(i.id) && byProduct(i.id)).map(relabel) }))
     .filter((s) => s.items.length > 0)
 }
 

@@ -7,10 +7,12 @@ import type { CompanyListItem, EmpresaError } from '@/features/empresa/types'
 import { useHasPermission } from '../permissions'
 import { Badge, Card, Tabs } from '../ui'
 import { EmpresaFacturacionScreen } from './empresa-facturacion'
+import { EmpresaGastosScreen } from './empresa-gastos'
 import { EmpresaPersonasScreen } from './empresa-personas'
 import { EmpresaResumenScreen } from './empresa-resumen'
 
-const TABS = ['Resumen', 'Personas', 'Facturación']
+// Gastos deducibles solo existe con producto Empleados: la pantalla avisa si la empresa no lo tiene.
+const TABS = ['Resumen', 'Personas', 'Facturación', 'Gastos deducibles']
 
 /**
  * Vista interna (spec §5.8, paso 10): Gerencia Comercial (GerenciaComercial.VistaEmpresa) y soporte
@@ -114,6 +116,7 @@ export function EmpresasVistaScreen() {
       {tab === 0 && <EmpresaResumenScreen partnershipId={selected.partnershipId} />}
       {tab === 1 && <EmpresaPersonasScreen partnershipId={selected.partnershipId} canInvite={canManagePersons} canDeactivate={false} canContractServices={false} />}
       {tab === 2 && <EmpresaFacturacionScreen partnershipId={selected.partnershipId} />}
+      {tab === 3 && <EmpresaGastosScreen partnershipId={selected.partnershipId} canExport={false} />}
     </div>
   )
 }

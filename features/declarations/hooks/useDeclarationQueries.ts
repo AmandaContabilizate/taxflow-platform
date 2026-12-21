@@ -5,10 +5,12 @@ import { useCallback, useMemo } from 'react'
 import { canRunDeclarationDownload } from '@/features/declarations/actions/canRunDeclarationDownload.action'
 import { getClassificationCategories } from '@/features/declarations/actions/getClassificationCategories.action'
 import { getDeclarationPeriodInvoices } from '@/features/declarations/actions/getDeclarationPeriodInvoices.action'
+import { getRecalculateAvailability } from '@/features/declarations/actions/getRecalculateAvailability.action'
 import { getPeriodDownloadStatus } from '@/features/declarations/actions/getPeriodDownloadStatus.action'
 import { getDeclarationCalculations } from '@/features/operations/actions/getDeclarationCalculations.action'
 import { getDeclarationGeneral } from '@/features/operations/actions/getDeclarationGeneral.action'
 import { getDeclarationInvoices } from '@/features/operations/actions/getDeclarationInvoices.action'
+import { getManualIncomes } from '@/features/operations/actions/getManualIncomes.action'
 import { getDeclarationLogs } from '@/features/operations/actions/getDeclarationLogs.action'
 import { getDeclarationReportLink } from '@/features/operations/actions/getDeclarationReportLink.action'
 import { getDeclarationWithholdings } from '@/features/operations/actions/getDeclarationWithholdings.action'
@@ -88,6 +90,14 @@ export function useDeclarationGeneral(declarationId: number, consulta: boolean) 
   return useQuery({
     queryKey: declarationKeys.general(declarationId, consulta),
     queryFn: async () => unwrap(await getDeclarationGeneral(declarationId, consulta)),
+    staleTime: DATA_STALE_MS,
+  })
+}
+
+export function useManualIncomes(declarationId: number, consulta: boolean) {
+  return useQuery({
+    queryKey: declarationKeys.manualIncomes(declarationId, consulta),
+    queryFn: async () => unwrap(await getManualIncomes(declarationId, consulta)),
     staleTime: DATA_STALE_MS,
   })
 }
@@ -189,6 +199,7 @@ export function useDeclarationInvoices(
           isIssued: filters.isIssued ?? undefined,
           invoiceTypeId: filters.invoiceTypeId ?? undefined,
           clasificada: filters.clasificada ?? undefined,
+          deduccionPersonal: filters.deduccionPersonal || undefined,
           sortBy: filters.sortBy,
           sortDir: filters.sortDir,
           skip,
@@ -305,6 +316,20 @@ export function useDownloadCanRun(declarationId: number, enabled: boolean) {
     queryFn: async () => unwrap(await canRunDeclarationDownload(declarationId)),
     enabled,
     staleTime: DOWNLOAD_STALE_MS,
+  })
+}
+
+/**
+ * Límite del Recalcular completo. Si el endpoint falla (o aún no existe) no hay dato y la
+ * pantalla se comporta como sin límite: el POST es quien decide.
+ */
+export function useRecalcAvailability(declarationId: number) {
+  return useQuery({
+    queryKey: declarationKeys.recalcCanRun(declarationId),
+    queryFn: async () => unwrap(await getRecalculateAvailability(declarationId)),
+    enabled: declarationId > 0,
+    staleTime: DOWNLOAD_STALE_MS,
+    retry: false,
   })
 }
 

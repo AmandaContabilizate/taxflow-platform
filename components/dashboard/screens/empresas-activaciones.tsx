@@ -113,7 +113,7 @@ export function EmpresasActivacionesScreen() {
       partnershipId: c.partnershipId,
       person: {
         id: c.personId, fullName: c.fullName, email: c.email, phone: null, rfcDeclared: c.rfc, relationType: 0, externalId: null,
-        city: null, state: null, stage: c.stage, stageUpdatedAt: c.stageUpdatedAt, hasAccount: true, pendingPassword: false, lastInviteChannel: null,
+        city: null, state: null, area: null, branch: null, annual: null, stage: c.stage, stageUpdatedAt: c.stageUpdatedAt, hasAccount: true, pendingPassword: false, lastInviteChannel: null,
         lastInviteAt: null, inviteAttempts: 0, isActive: true, createdAt: c.stageUpdatedAt, consentScope: null, consentExpiresAt: null,
         rfc: null, hasCsf: null, csfDownloadedAt: null, hasComplianceOpinion: null, complianceOpinionAt: null, score: null, declarationsTotal: null, declarationsPresented: null,
         list69Status: null, list69PublicationDate: null,

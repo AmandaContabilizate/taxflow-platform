@@ -127,6 +127,11 @@ export function CargaMasivaModal({ open, partnershipId, onClose, onSaved }: Prop
     <Modal isOpen onClose={onClose} title="Carga masiva de personas" maxWidth={760}>
       {result ? (
         <div className="flex flex-col gap-4">
+          {result.blockedByOverdue && (
+            <div className="text-[13px] px-3 py-2 rounded-lg" style={{ background: 'var(--danger-soft)', color: 'var(--danger-ink)' }}>
+              Tu empresa tiene un estado de cuenta vencido: no se cargó a nadie. Al pagarlo podrás invitar de nuevo.
+            </div>
+          )}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <Stat label="Creadas" value={result.created} tone="ok" />
             <Stat label="Ya eran clientes" value={result.linkedExisting} tone="ok" />

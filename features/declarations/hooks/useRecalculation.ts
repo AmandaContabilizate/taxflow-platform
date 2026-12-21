@@ -1,8 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { createFixedAsset } from '@/features/fixed-assets/actions/createFixedAsset.action'
 import { recalculateDeclaration } from '../actions/recalculateDeclaration.action'
+import { declarationKeys } from './declarationQueryKeys'
+import { useRecalcAvailability } from './useDeclarationQueries'
 import type { ClassificationAdjustment, RecalcScopeState, RecalculationResult } from '../types'
 
 interface Target {
@@ -39,6 +42,29 @@ export function useRecalculation(
   const [result, setResult] = useState<RecalculationResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const runningRef = useRef(false)
+  const queryClient = useQueryClient()
+  const availability = useRecalcAvailability(target.declarationId).data
+  // Informativo: dentro de la ventana el recálculo corre, pero sin llamar a Claude.
+  const iaEnPausa =
+    availability &&
+    (availability.iaDisponible ?? availability.puedeRecalcular) === false &&
+    availability.disponibleDesdeUtc &&
+    Date.parse(availability.disponibleDesdeUtc) > Date.now()
+      ? availability
+      : null
+
+  // Al vencer la ventana se refresca la disponibilidad para que el aviso de "sin Claude" se quite solo.
+  const disponibleDesdeUtc = availability?.disponibleDesdeUtc
+  useEffect(() => {
+    if (!disponibleDesdeUtc) return
+    const ms = Date.parse(disponibleDesdeUtc) - Date.now()
+    if (Number.isNaN(ms) || ms <= 0) return
+    const id = setTimeout(
+      () => void queryClient.invalidateQueries({ queryKey: declarationKeys.recalcCanRun(target.declarationId) }),
+      Math.min(ms + 1000, 2_147_483_647),
+    )
+    return () => clearTimeout(id)
+  }, [disponibleDesdeUtc, queryClient, target.declarationId])
   // Ajustes pendientes y su alcance, por UUID. Viven aquí y no en la pestaña: la pestaña se
   // desmonta al cambiar de tab y el contador perdía lo que había corregido sin mandarlo.
   const [adjustments, setAdjustments] = useState<Record<string, ClassificationAdjustment>>({})
@@ -106,6 +132,9 @@ export function useRecalculation(
           regimeCode: target.regimeSatCode!,
           adjustments,
         })
+        if (adjustments.length === 0) {
+          void queryClient.invalidateQueries({ queryKey: declarationKeys.recalcCanRun(target.declarationId) })
+        }
         if (res.success) {
           setResult(res.value)
           // Solo dejan de estar pendientes los ajustes que el back confirmó. El recálculo sin
@@ -130,7 +159,7 @@ export function useRecalculation(
         setRunning(false)
       }
     },
-    [ready, target.declarationId, target.rfc, target.fiscalYear, target.periodValueId, target.regimeSatCode],
+    [ready, queryClient, target.declarationId, target.rfc, target.fiscalYear, target.periodValueId, target.regimeSatCode],
   )
 
   // Identidad estable: `RecalculoTab` va con `React.memo` y recibe este objeto entero.
@@ -141,6 +170,7 @@ export function useRecalculation(
       result,
       error,
       ready,
+      iaEnPausa,
       run,
       adjustments,
       setAdjustments,
@@ -149,7 +179,7 @@ export function useRecalculation(
       assetMarks,
       setAssetMarks,
     }),
-    [running, startedAt, result, error, ready, run, adjustments, scopeByUuid, assetMarks],
+    [running, startedAt, result, error, ready, iaEnPausa, run, adjustments, scopeByUuid, assetMarks],
   )
 }
 

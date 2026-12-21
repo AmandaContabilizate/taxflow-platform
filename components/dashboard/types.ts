@@ -81,11 +81,18 @@ export type Screen =
   | 'empresa-diagnostico'
   | 'empresa-facturacion'
   | 'empresa-usuarios'
+  // Producto Empleados (spec-vista-empresarial-empleados): gastos deducibles agrupados
+  | 'empresa-gastos'
   | 'reglas-deducibilidad'
+  | 'tips-fiscales'
   // Bandeja global de actividades sin régimen (Gerente de Operaciones)
   | 'actividades-pendientes'
   // Monitor de solicitudes de descarga SAT/Fispal (solo Developer)
   | 'monitor-descargas'
+  // Descarga SAT puntual por RFC y rango (facturas/retenciones), con historial de quién la pidió
+  | 'descarga-especial'
+  // Simulador de STG: fabrica acuse leído, línea de captura y pago para probar sin presentar ante el SAT
+  | 'simulador-stg'
 
 export type RoleKey =
   | 'guest'
@@ -110,6 +117,8 @@ export interface NavDef {
   hint: string
   /** Pill destacado junto al label (ej. "Nuevo" para features recién lanzadas). */
   badge?: string
+  /** Se oculta del menú lateral pero sigue en MASTER_NAV_SECTIONS (editor de roles y ruteo). Ej. Facturación de empresa, que vive en Mi cuenta. */
+  sidebarHidden?: boolean
 }
 
 export interface NavSection {

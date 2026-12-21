@@ -20,6 +20,8 @@ export type ColumnKey =
   | 'regimenReceptor'
   | 'usadaEn'
   | 'usoCfdi'
+  | 'version'
+  | 'complementos'
 
 export interface ColumnDef {
   key: ColumnKey
@@ -42,4 +44,15 @@ export const COLUMN_DEFS: ColumnDef[] = [
   { key: 'regimenReceptor', label: 'Régimen del receptor' },
   { key: 'usadaEn', label: 'Usada en otro cálculo' },
   { key: 'usoCfdi', label: 'Uso de CFDI' },
+  // Columna "VERSION CFDI" del catálogo del contador: 3.3 o 4.0 (retenciones: 1.0 o 2.0).
+  { key: 'version', label: 'Versión CFDI' },
 ]
+
+/**
+ * Complementos que trae el XML (monedero de combustible, nómina, INE…). Solo la pestaña Comprobantes la
+ * ofrece: Recálculo lee otra consulta que no trae el registro de complementos, así que NO va en
+ * COLUMN_DEFS (que Recálculo usa completo).
+ */
+export const COMPLEMENTOS_COLUMN: ColumnDef = { key: 'complementos', label: 'Complementos' }
+
+export const COMPROBANTES_COLUMN_DEFS: ColumnDef[] = [...COLUMN_DEFS, COMPLEMENTOS_COLUMN]

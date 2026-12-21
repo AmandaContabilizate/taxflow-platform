@@ -3,25 +3,46 @@
 import { useState, type CSSProperties } from 'react'
 import { ChevronRight, PlayCircle } from 'lucide-react'
 import { APRENDE_FILTERS, APRENDE_TIPS, DISPLAY, type AprendeKind } from '../constants'
+import { ParaTiTab } from '../tips/para-ti-tab'
 import type { GoFn } from '../types'
 import { Badge, type BadgeKind, Btn, HelpBox, Pill, Tabs, VideoSlot } from '../ui'
 
 interface Props {
   go: GoFn
+  /** Abre el detalle de un tip (pantalla tip-detail con ?tip=id). */
+  openTip: (tipId: number) => void
 }
 
-export function AprendeScreen({ go }: Props) {
+const TABS = ['Para ti', 'Aprende']
+
+/**
+ * Tips fiscales del cliente (spec-tips-fiscales §6): "Para ti" son los tips dinámicos por régimen que
+ * evalúa el backend; "Aprende" conserva las lecciones estáticas de siempre.
+ */
+export function AprendeScreen({ go, openTip }: Props) {
+  const [tab, setTab] = useState(0)
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap gap-2">
+        <Tabs items={TABS} active={tab} onChange={setTab} />
+      </div>
+      {tab === 0 ? <ParaTiTab openTip={openTip} /> : <LeccionesTab go={go} />}
+    </div>
+  )
+}
+
+function LeccionesTab({ go }: { go: GoFn }) {
   const [filter, setFilter] = useState(0)
   const filterName = APRENDE_FILTERS[filter]
-  const tips = filter === 0 ? APRENDE_TIPS : APRENDE_TIPS.filter(t => t.cat === filterName)
+  const tips = filter === 0 ? APRENDE_TIPS : APRENDE_TIPS.filter((t) => t.cat === filterName)
 
   return (
-    <div className="flex flex-col gap-6 max-w-[1040px]">
+    <>
       <div
         className="rounded-3xl p-7 lg:p-8"
         style={{ background: 'var(--hero-ink-soft)', border: '1px solid var(--border)' }}
       >
-        <Pill kind="ink">Hecho para ti</Pill>
+        <Pill kind="ink">Lecciones</Pill>
         <div
           className="text-[26px] lg:text-[32px] font-extrabold tracking-tight leading-tight mt-4 max-w-[640px]"
           style={DISPLAY}
@@ -52,9 +73,10 @@ export function AprendeScreen({ go }: Props) {
           Lecciones disponibles
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {tips.map(tip => (
+          {tips.map((tip) => (
             <button
               key={tip.id}
+              type="button"
               onClick={() => go('tip-detail')}
               className="rounded-3xl p-5 text-left flex flex-col gap-3 transition hover:translate-y-[-2px]"
               style={{ background: 'var(--card)', border: '1px solid var(--border)', boxShadow: 'var(--sh-1)' }}
@@ -99,7 +121,7 @@ export function AprendeScreen({ go }: Props) {
           <VideoSlot title="Cómo separar tus finanzas personales del negocio" />
         </div>
       </div>
-    </div>
+    </>
   )
 }
 

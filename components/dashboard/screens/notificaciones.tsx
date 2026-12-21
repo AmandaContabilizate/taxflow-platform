@@ -1,12 +1,13 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { AlertCircle, Bell, CheckCircle2, ImageIcon, Loader2, Mail, Send, Smartphone, Users } from 'lucide-react'
+import { AlertCircle, Bell, CheckCircle2, ImageIcon, Loader2, Mail, Send, Smartphone, UserCheck, Users } from 'lucide-react'
 import { sendBroadcastPushAction, type BroadcastPushResponse } from '@/features/marketing/actions/sendBroadcastPush.action'
 import { DISPLAY, MONO } from '../constants'
 import { Btn, Card, HelpBox } from '../ui'
 
-type Audiencia = 'emails' | 'registrados' | 'instalados-sin-registro'
+type Audiencia = 'emails' | 'registrados' | 'instalados-sin-registro' | 'por-estatus'
+type EstatusRegistro = 'UserCreated' | 'EmailVerified' | 'BasicInfoCompleted' | 'RfcRegistered'
 type Categoria = 'Sistema' | 'SAT' | 'Contable' | 'Renovacion' | 'Alertas'
 type SendChannel = 'push_inapp' | 'all' | 'email_only'
 
@@ -37,6 +38,19 @@ const AUDIENCIAS: { id: Audiencia; label: string; hint: string; Icon: typeof Use
     hint: 'Dispositivos anónimos con token push',
     Icon: Smartphone,
   },
+  {
+    id: 'por-estatus',
+    label: 'Por estatus',
+    hint: 'Según el avance de su registro',
+    Icon: UserCheck,
+  },
+]
+
+const ESTATUS: { id: EstatusRegistro; label: string; hint: string }[] = [
+  { id: 'UserCreated', label: 'Usuario creado', hint: 'Aún no verifica su correo' },
+  { id: 'EmailVerified', label: 'Correo verificado', hint: 'Verificó el correo, faltan sus datos' },
+  { id: 'BasicInfoCompleted', label: 'Usuario completo', hint: 'Registro completo' },
+  { id: 'RfcRegistered', label: 'RFC registrado', hint: 'Tiene al menos un RFC dado de alta' },
 ]
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -56,6 +70,7 @@ export function NotificacionesScreen() {
   const [categoria, setCategoria] = useState<Categoria>('Sistema')
   const [sendChannel, setSendChannel] = useState<SendChannel>('push_inapp')
   const [emails, setEmails] = useState('')
+  const [estatus, setEstatus] = useState<EstatusRegistro[]>([])
   const [titulo, setTitulo] = useState('')
   const [cuerpo, setCuerpo] = useState('')
   const [imagenUrl, setImagenUrl] = useState('')
@@ -85,15 +100,23 @@ export function NotificacionesScreen() {
   const isActionUrlValid = useMemo(() => isValidUrl(actionUrl, true), [actionUrl])
   const isImageUrlValid = useMemo(() => isValidUrl(imagenUrl, false), [imagenUrl])
 
+  const toggleEstatus = (id: EstatusRegistro) =>
+    setEstatus(prev => (prev.includes(id) ? prev.filter(e => e !== id) : [...prev, id]))
+
   const destinatarioLabel =
     audiencia === 'emails'
       ? `${lista.length} ${lista.length === 1 ? 'correo' : 'correos'}`
-      : AUDIENCIAS.find(a => a.id === audiencia)!.label.toLowerCase()
+      : audiencia === 'por-estatus'
+        ? estatus.length > 0
+          ? ESTATUS.filter(e => estatus.includes(e.id)).map(e => e.label).join(', ')
+          : 'ningún estatus elegido'
+        : AUDIENCIAS.find(a => a.id === audiencia)!.label.toLowerCase()
 
   const puedeEnviar =
     titulo.trim().length > 0 &&
     cuerpo.trim().length > 0 &&
     (audiencia !== 'emails' || (lista.length > 0 && invalidos.length === 0)) &&
+    (audiencia !== 'por-estatus' || estatus.length > 0) &&
     isActionUrlValid &&
     isImageUrlValid &&
     !enviando
@@ -104,6 +127,10 @@ export function NotificacionesScreen() {
     setEnvioResult(null)
     if (audiencia === 'emails' && lista.length === 0) {
       setError('Agrega al menos un correo destinatario.')
+      return
+    }
+    if (audiencia === 'por-estatus' && estatus.length === 0) {
+      setError('Elige al menos un estatus de registro.')
       return
     }
     if (invalidos.length > 0) {
@@ -126,7 +153,8 @@ export function NotificacionesScreen() {
         category: categoria,
         actionUrl: actionUrl.trim() || undefined,
         imageUrl: imagenUrl.trim() || undefined,
-        targetAudience: audiencia === 'emails' ? 'SpecificUsers' : 'All',
+        targetAudience: audiencia === 'emails' ? 'SpecificUsers' : audiencia === 'por-estatus' ? 'RegistrationStatus' : 'All',
+        registrationStatuses: audiencia === 'por-estatus' ? estatus : undefined,
         userIds: audiencia === 'emails' ? lista : undefined,
         sendChannel,
       }
@@ -149,6 +177,7 @@ export function NotificacionesScreen() {
 
   const limpiar = () => {
     setEmails('')
+    setEstatus([])
     setTitulo('')
     setCuerpo('')
     setImagenUrl('')
@@ -172,7 +201,7 @@ export function NotificacionesScreen() {
               </div>
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
               {AUDIENCIAS.map(({ id, label, hint, Icon }) => {
                 const activo = audiencia === id
                 return (
@@ -209,6 +238,35 @@ export function NotificacionesScreen() {
                 )
               })}
             </div>
+
+            {audiencia === 'por-estatus' && (
+              <div className="grid gap-2 mt-1 sm:grid-cols-2">
+                {ESTATUS.map(({ id, label, hint }) => (
+                  <label
+                    key={id}
+                    className="flex items-start gap-2.5 rounded-xl p-3 cursor-pointer"
+                    style={{ background: 'var(--input)', border: `1px solid ${estatus.includes(id) ? 'var(--brand-700)' : 'var(--border)'}` }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={estatus.includes(id)}
+                      onChange={() => toggleEstatus(id)}
+                      className="mt-0.5 h-4 w-4 flex-shrink-0"
+                      style={{ accentColor: 'var(--brand-700)' }}
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-[13px] font-bold" style={{ ...DISPLAY, color: 'var(--ink-900)' }}>{label}</span>
+                      <span className="block text-[11px] font-semibold" style={{ color: 'var(--ink-500)' }}>{hint}</span>
+                    </span>
+                  </label>
+                ))}
+                {estatus.length === 0 && (
+                  <span className="text-[11.5px] font-semibold sm:col-span-2" style={{ color: 'var(--destructive)' }}>
+                    Marca al menos un estatus para poder enviar.
+                  </span>
+                )}
+              </div>
+            )}
 
             {audiencia === 'emails' && (
               <div className="grid gap-1.5 mt-1">

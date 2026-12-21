@@ -46,6 +46,7 @@ const RECIBIDAS: InvoiceFilterKey = {
   isIssued: false,
   invoiceTypeId: null,
   clasificada: null,
+  deduccionPersonal: false,
   sortBy: 'invoiceDate',
   sortDir: 'asc',
 }
@@ -846,7 +847,7 @@ export const Gastos612Tab = memo(function Gastos612Tab({
         ) : gastos.length === 0 ? (
           <Vacio texto="No hay gastos recibidos en esta página del periodo." />
         ) : (
-          <SimpleTable headers={['Fecha', 'Proveedor', 'Concepto', 'Subtotal o pagado', 'IVA', 'Deducible', '']} align={new Set([3, 4])}>
+          <SimpleTable headers={['Fecha', 'Proveedor', 'Concepto', 'Subtotal o base pagada', 'IVA', 'Deducible', '']} align={new Set([3, 4])}>
             {gastos.map((inv) => {
               const asset = assetByUuid.get(upper(inv.uuid))
               const descartado = asset != null && fixedAssetStatusIs(asset, 'Descartado')
@@ -874,7 +875,7 @@ export const Gastos612Tab = memo(function Gastos612Tab({
                     )}
                   </td>
                   <td className={cellMoneyClass} style={cellMoneyStyle}>
-                    {fmtMoney(Number(inv.paidAmount ?? inv.subTotal) || 0)}
+                    {fmtMoney(Number(inv.paidBase ?? inv.paidAmount ?? inv.subTotal) || 0)}
                   </td>
                   <td className={cellMoneyClass} style={cellMoneyStyle}>
                     {inv.ivaAmount == null ? '—' : fmtMoney(Number(inv.ivaAmount) || 0)}

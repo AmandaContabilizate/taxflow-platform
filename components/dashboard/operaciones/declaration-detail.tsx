@@ -37,10 +37,12 @@ import { ComprobantesTab } from './comprobantes-tab'
 import { DeclarationHistory } from './declaration-history'
 import type { ResendMessage } from './declaration-modals'
 import { DescargarArchivosSatBtn } from './descargar-archivos-sat-btn'
+import { SolicitarDescargaLink } from './solicitar-descarga-link'
 import { DescargasSatStatus } from './descargas-sat-status'
 import { REGIMEN_612 } from './parts-612'
 import { RecalcSeconds } from './recalc-seconds'
-import { declarationStatusBadge, fmtDate } from '../declaraciones/parts'
+import { RecalcCooldownNotice } from './recalc-cooldown-notice'
+import { PRESENTED_CODES, declarationStatusBadge, fmtDate } from '../declaraciones/parts'
 import { DISPLAY, MONO } from '../constants'
 import { useHasPermission } from '../permissions'
 import { Badge, Card, CiecUpdateModal, CiecValidationBadge } from '../ui'
@@ -611,10 +613,17 @@ export function DeclarationDetail({ declaration: d, onBack, currentUser }: Props
               igual que antes. */}
           {!soloConsulta && !(general == null && generalError) && (
             <div className="flex flex-col gap-1">
-              <DescargarArchivosSatBtn
-                declarationId={d.declarationId}
-                onEncolada={invalidateDownloadStatus}
-              />
+              <div className="flex flex-wrap items-start gap-2">
+                <DescargarArchivosSatBtn
+                  declarationId={d.declarationId}
+                  onEncolada={invalidateDownloadStatus}
+                />
+                <SolicitarDescargaLink
+                  rfc={rfc}
+                  fiscalYear={ejercicio}
+                  periodValueId={general?.periodValueId}
+                />
+              </div>
               <DescargasSatStatus
                 declarationId={d.declarationId}
                 periodValueId={general?.periodValueId ?? null}
@@ -669,6 +678,8 @@ export function DeclarationDetail({ declaration: d, onBack, currentUser }: Props
           <span>{resendMessage.text}</span>
         </div>
       )}
+
+      {!soloConsulta && !cancelled && <RecalcCooldownNotice iaEnPausa={recalc.iaEnPausa} />}
 
       {es612 && pendienteRecalculo && !soloConsulta && (
         <div
@@ -758,6 +769,19 @@ export function DeclarationDetail({ declaration: d, onBack, currentUser }: Props
           periodo={`${periodo} ${ejercicio}`}
           regimeSatCode={general?.regimeSatCode ?? null}
           consulta={soloConsulta}
+          fiscalYear={ejercicio}
+          periodValueId={general?.periodValueId ?? null}
+          puedeSubirTerceros={
+            !soloConsulta &&
+            general != null &&
+            !cancelled &&
+            general.periodValueId != null &&
+            general.periodValueId >= 101 &&
+            general.periodValueId <= 112 &&
+            ['612', '625', '626'].includes(general.regimeSatCode ?? '') &&
+            general.statusId !== DECLARATION_STATUS.SUBMITTED &&
+            !PRESENTED_CODES.has(general.statusCode ?? '')
+          }
         />
       )}
       {tab === 1 &&
@@ -777,6 +801,7 @@ export function DeclarationDetail({ declaration: d, onBack, currentUser }: Props
           fiscalYear={ejercicio}
           periodValueId={general?.periodValueId ?? null}
           taxRegimeId={general?.taxRegimeId ?? null}
+          regimeSatCode={general?.regimeSatCode ?? null}
           periodo={`${periodo} ${ejercicio}`}
           recalc={recalc}
           es612={es612}

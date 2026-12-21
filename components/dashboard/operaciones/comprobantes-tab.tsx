@@ -34,6 +34,7 @@ import {
 import { getDeclarationInvoices } from '@/features/operations/actions/getDeclarationInvoices.action'
 import { getInvoiceXmlUrl } from '@/features/operations/actions/getInvoiceXmlUrl.action'
 import type { InvoiceUsage } from '@/features/declarations/types'
+import { sumaIvaSinPpd } from './iva-filas'
 import type {
   DeclarationInvoice,
   DeclarationInvoiceConcepto,
@@ -46,10 +47,14 @@ import type {
 import { Pagination } from '../clientes/parts'
 import { MONO } from '../constants'
 import { type Json, num } from './calc-read'
-import { Card } from '../ui'
+import { Badge, Card } from '../ui'
+import { IngresosManualesPanel } from './ingresos-manuales-panel'
+import { QuitarCfdiTerceros, SubirCfdiTercerosButton } from './subir-cfdi-terceros-modal'
 import { useUrlState } from '../url-state'
-import { type ColumnKey, COLUMN_DEFS, type ColumnDef } from './column-defs'
+import { type ColumnKey, COMPROBANTES_COLUMN_DEFS, type ColumnDef } from './column-defs'
+import { ComplementosCell } from './complementos-cell'
 import { ColumnsModal, FilterSelect } from './filter-columns'
+import { SubTabsConConteo } from './sub-tabs'
 
 const TAKE = 100
 
@@ -87,6 +92,8 @@ const DEFAULT_COLUMNS: ColumnKey[] = [
   'regimenEmisor',
   'regimenReceptor',
   'usadaEn',
+  'version',
+  'complementos',
 ]
 
 const money = (v: string | number | null) => {
@@ -185,7 +192,7 @@ function UuidCopy({ uuid }: { uuid: string }) {
  * Declaración de la tabla, para pedir el XML sin pasar props a cada fila
  * memoizada. Null = fuera de la pestaña: no se pinta el enlace.
  */
-const XmlLinkContext = createContext<{ declarationId: number; consulta: boolean } | null>(null)
+const XmlLinkContext = createContext<{ declarationId: number; consulta: boolean; puedeEditarTerceros: boolean } | null>(null)
 
 /**
  * Abre el XML del CFDI (Blob privado) en una pestaña nueva. La URL es una SAS de
@@ -254,6 +261,7 @@ function XmlLink({ invoiceId }: { invoiceId: number }) {
 
 function FolioCell({ inv }: { inv: DeclarationInvoice }) {
   const folio = [inv.serie, inv.folio].filter(Boolean).join('-')
+  const ctx = useContext(XmlLinkContext)
 
   return (
     <div className="flex flex-col gap-1 min-w-[176px]">
@@ -261,8 +269,14 @@ function FolioCell({ inv }: { inv: DeclarationInvoice }) {
         <span className="font-semibold" style={{ color: 'var(--ink-900)' }}>
           {folio || 'Sin folio'}
         </span>
-        <XmlLink invoiceId={inv.invoiceId} />
+        {!inv.esACuentaTerceros && <XmlLink invoiceId={inv.invoiceId} />}
+        {inv.esACuentaTerceros && ctx?.puedeEditarTerceros && (
+          <QuitarCfdiTerceros declarationId={ctx.declarationId} invoiceId={inv.invoiceId} />
+        )}
       </span>
+      {inv.esACuentaTerceros && (
+        <span className="self-start"><Badge kind="sky">A cuenta de terceros</Badge></span>
+      )}
       {inv.uuid ? (
         <UuidCopy uuid={inv.uuid} />
       ) : (
@@ -301,6 +315,10 @@ export function FacturasPadre({ uuids }: { uuids?: string[] | null }) {
 function ClasificacionCell({ inv }: { inv: DeclarationInvoice }) {
   if (inv.esOtroRegimen) {
     return <OtroRegimenChip motivo={inv.motivo} />
+  }
+
+  if (inv.requiresRegimeAssignment) {
+    return <SinRegimenChip motivo={inv.motivo} />
   }
 
   if (inv.esPpdSinComplemento) {
@@ -361,6 +379,18 @@ function ClasificacionCell({ inv }: { inv: DeclarationInvoice }) {
 }
 
 /** E3: la fila no pertenece al régimen de la declaración, es visible pero no computable. */
+/**
+ * Sin régimen en el XML (recibidas 3.3, sin RegimenFiscalReceptor) con varios regímenes
+ * activos: el contador la asigna a mano en Recálculo. No entra al cálculo mientras tanto.
+ */
+export function SinRegimenChip({ motivo }: { motivo: string | null }) {
+  return (
+    <Chip bg="var(--coral-soft)" fg="var(--violet-ink)" title={motivo ?? undefined}>
+      Sin régimen: asígnala
+    </Chip>
+  )
+}
+
 export function OtroRegimenChip({ motivo }: { motivo: string | null }) {
   return (
     <Chip bg="var(--ink-50)" fg="var(--ink-500)" title={motivo ?? undefined}>
@@ -657,11 +687,13 @@ const InvoiceRow = memo(function InvoiceRow({
   onLoadConcepts: (invoiceId: number) => void
 }) {
   const desfasada = inv.esNomina && inv.fechaPagoNomina
+  const xmlCtx = useContext(XmlLinkContext)
   return (
     <tr
       style={{
         borderBottom: '1px solid var(--border)',
-        background: inv.esOtroRegimen || inv.esPpdSinComplemento ? 'var(--muted)' : undefined,
+        background:
+          inv.esOtroRegimen || inv.esPpdSinComplemento || inv.requiresRegimeAssignment ? 'var(--muted)' : undefined,
       }}
     >
       <td className="px-3 py-3 whitespace-nowrap align-top">
@@ -724,8 +756,12 @@ const InvoiceRow = memo(function InvoiceRow({
             </>
           )}
           {col.key === 'subtotal' && (
-            <span className="whitespace-nowrap" style={{ ...MONO, color: 'var(--ink-900)' }}>
-              {money(inv.subTotal)}
+            <span
+              className="whitespace-nowrap"
+              style={{ ...MONO, color: 'var(--ink-900)' }}
+              title={inv.paidBase != null ? 'Base del IVA del complemento de pago (suma de BaseP del XML)' : undefined}
+            >
+              {money(inv.paidBase ?? inv.subTotal)}
             </span>
           )}
           {col.key === 'iva' && (
@@ -779,6 +815,17 @@ const InvoiceRow = memo(function InvoiceRow({
           {col.key === 'usoCfdi' && (
             <CatalogCell name={inv.cfdiUsageName} id={inv.cfdiUsageCode ?? inv.cfdiUsageId} />
           )}
+          {col.key === 'version' && (
+            <span style={{ color: 'var(--ink-700)' }}>{inv.cfdiVersion ?? '—'}</span>
+          )}
+          {col.key === 'complementos' && (
+            <ComplementosCell
+              complements={inv.complements}
+              declarationId={xmlCtx?.declarationId ?? 0}
+              invoiceId={inv.invoiceId}
+              consulta={xmlCtx?.consulta ?? false}
+            />
+          )}
         </td>
       ))}
     </tr>
@@ -794,12 +841,20 @@ export const ComprobantesTab = memo(function ComprobantesTab({
   periodo,
   regimeSatCode,
   consulta = false,
+  puedeSubirTerceros = false,
+  fiscalYear,
+  periodValueId,
 }: {
   declarationId: number
   periodo: string
   regimeSatCode?: string | null
   /** true = perfil de solo consulta: usa la ruta espejo bajo Contador.ConsultaDeclaraciones. */
   consulta?: boolean
+  /** Declaración sin presentar y perfil con edición: permite subir y quitar CFDI a cuenta de terceros. */
+  puedeSubirTerceros?: boolean
+  fiscalYear?: number
+  /** Declaraciones mensuales: 101 a 112. Las anuales (501) no capturan ingresos sin CFDI. */
+  periodValueId?: number | null
 }) {
   const { params, setParams } = useUrlState()
 
@@ -816,7 +871,7 @@ export const ComprobantesTab = memo(function ComprobantesTab({
   // '' = sin filtro (el EP los trae todos cuando el query param se omite).
   const [origen, setOrigen] = useState<'' | 'true' | 'false'>('')
   const [tipo, setTipo] = useState('')
-  const [clasificada, setClasificada] = useState<'' | 'true' | 'false'>('')
+  const [clasificada, setClasificada] = useState<'' | 'true' | 'false' | 'deduccion'>('')
   const [columnsModalOpen, setColumnsModalOpen] = useState(false)
 
   // Orden server-side (E2): persistido en la URL, no se ordena en cliente.
@@ -839,7 +894,7 @@ export const ComprobantesTab = memo(function ComprobantesTab({
     if (rawCols == null) return DEFAULT_COLUMNS
     if (rawCols === 'none') return []
     const set = new Set(rawCols.split(','))
-    return COLUMN_DEFS.map((d) => d.key).filter((k) => set.has(k))
+    return COMPROBANTES_COLUMN_DEFS.map((d) => d.key).filter((k) => set.has(k))
   }, [rawCols])
 
   const setSelectedCols = (next: ColumnKey[]) => {
@@ -853,7 +908,7 @@ export const ComprobantesTab = memo(function ComprobantesTab({
     if (tipo === '2') set.add('iva')
     return set
   }, [selectedCols, tipo])
-  const visibleColumns = useMemo(() => COLUMN_DEFS.filter((d) => effectiveColSet.has(d.key)), [effectiveColSet])
+  const visibleColumns = useMemo(() => COMPROBANTES_COLUMN_DEFS.filter((d) => effectiveColSet.has(d.key)), [effectiveColSet])
 
   // Filtros del EP (sin paginación): son la clave de caché de cada universo. Cambiar
   // uno reinicia la página de los DOS (ver `onFilter`), porque el `total` cambia en ambos.
@@ -861,7 +916,8 @@ export const ComprobantesTab = memo(function ComprobantesTab({
     () => ({
       isIssued: origen === '' ? null : origen === 'true',
       invoiceTypeId: tipo === '' ? null : Number(tipo),
-      clasificada: clasificada === '' ? null : clasificada === 'true',
+      clasificada: clasificada === '' || clasificada === 'deduccion' ? null : clasificada === 'true',
+      deduccionPersonal: clasificada === 'deduccion',
       sortBy,
       sortDir,
     }),
@@ -873,7 +929,7 @@ export const ComprobantesTab = memo(function ComprobantesTab({
   const retFilters = useMemo<WithholdingFilterKey>(
     () => ({
       isIssued: origen === '' ? null : origen === 'true',
-      clasificada: clasificada === '' ? null : clasificada === 'true',
+      clasificada: clasificada === '' || clasificada === 'deduccion' ? null : clasificada === 'true',
       sortBy,
       sortDir,
     }),
@@ -927,7 +983,8 @@ export const ComprobantesTab = memo(function ComprobantesTab({
         declarationId,
         isIssued: origen === '' ? undefined : origen === 'true',
         invoiceTypeId: tipo === '' ? undefined : Number(tipo),
-        clasificada: clasificada === '' ? undefined : clasificada === 'true',
+        clasificada: clasificada === '' || clasificada === 'deduccion' ? undefined : clasificada === 'true',
+        deduccionPersonal: clasificada === 'deduccion' || undefined,
         skip,
         take: TAKE,
         sortBy,
@@ -1019,13 +1076,16 @@ export const ComprobantesTab = memo(function ComprobantesTab({
       // Lo retenido y el IVA siguen siendo de la página: el backend solo los resuelve
       // para las facturas que devuelve, y se etiquetan como tales.
       retenido: visibles.reduce((acc, i) => acc + toNumber(i.totalRetenido), 0),
-      iva: ivaResueltos.reduce((acc, i) => acc + toNumber(i.ivaAmount), 0),
+      iva: sumaIvaSinPpd(ivaResueltos),
       ivaResuelto: ivaResueltos.length > 0,
     }
   }, [visibles, totalesPeriodo])
 
   // Valor estable: un objeto nuevo en cada render repintaría todas las filas memoizadas.
-  const xmlLinkCtx = useMemo(() => ({ declarationId, consulta }), [declarationId, consulta])
+  const xmlLinkCtx = useMemo(
+    () => ({ declarationId, consulta, puedeEditarTerceros: puedeSubirTerceros }),
+    [declarationId, consulta, puedeSubirTerceros],
+  )
 
   const totalPages = Math.max(1, Math.ceil(vista.page.total / TAKE))
   const currentPage = Math.floor(vista.skip / TAKE) + 1
@@ -1048,6 +1108,7 @@ export const ComprobantesTab = memo(function ComprobantesTab({
                 : `${totalPeriodo} comprobantes del período ${periodo}`}
             </p>
           </div>
+          {subTab === 0 && puedeSubirTerceros && <SubirCfdiTercerosButton declarationId={declarationId} />}
           {subTab === 0 && (
             <button
               type="button"
@@ -1072,6 +1133,18 @@ export const ComprobantesTab = memo(function ComprobantesTab({
               significar que la constancia no llegó, no que no hubo ingresos.
             </span>
           </div>
+        )}
+
+        {subTab === 0 && fiscalYear != null && periodValueId != null && periodValueId >= 101 && periodValueId <= 112 && ['612', '625', '626'].includes(regimeSatCode ?? '') && (
+          <IngresosManualesPanel
+            declarationId={declarationId}
+            regimeSatCode={regimeSatCode}
+            consulta={consulta}
+            puedeEditar={puedeSubirTerceros}
+            periodo={periodo}
+            fiscalYear={fiscalYear}
+            periodValueId={periodValueId}
+          />
         )}
 
         <div className="relative">
@@ -1115,6 +1188,7 @@ export const ComprobantesTab = memo(function ComprobantesTab({
               ['', 'Todos'],
               ['true', 'Clasificados'],
               ['false', 'Sin clasificar'],
+              ['deduccion', 'Deducciones personales'],
             ]}
           />
           {(origen || tipo || clasificada) && (
@@ -1133,26 +1207,15 @@ export const ComprobantesTab = memo(function ComprobantesTab({
           )}
         </div>
 
-        <div className="flex p-1 rounded-xl" style={{ background: 'var(--muted)', border: '1px solid var(--border)' }}>
-          {[
+        <SubTabsConConteo
+          items={[
             ['CFDIs Normales', page.total],
             ['CFDIs de Retenciones', retPage.total],
-          ].map(([t, n], i) => (
-            <button
-              key={t}
-              onClick={() => setSubTab(i)}
-              className="flex-1 px-4 py-2 rounded-lg text-[13px] font-bold transition"
-              style={
-                i === subTab
-                  ? { background: 'var(--card)', color: 'var(--ink-900)', boxShadow: 'var(--sh-1)' }
-                  : { background: 'transparent', color: 'var(--ink-500)' }
-              }
-            >
-              {t}
-              {!loading && <span className="ml-1.5 font-semibold opacity-70">({n})</span>}
-            </button>
-          ))}
-        </div>
+          ]}
+          active={subTab}
+          onChange={setSubTab}
+          showCounts={!loading}
+        />
 
         {vista.error ? (
           <div className="py-8 text-center flex flex-col items-center gap-2">
@@ -1347,7 +1410,7 @@ export const ComprobantesTab = memo(function ComprobantesTab({
       <ColumnsModal
         open={columnsModalOpen}
         onOpenChange={setColumnsModalOpen}
-        defs={COLUMN_DEFS}
+        defs={COMPROBANTES_COLUMN_DEFS}
         selected={selectedCols}
         onChange={setSelectedCols}
         fixedColumnsHint="Fecha y Folio / UUID siempre se muestran."

@@ -23,6 +23,7 @@ export const API_BASE_URLS = {
   catalogs_procedures: `${BASE_PROCEDURES}/catalogs${DbOrigin}`,
   finances: `${BASE_PROCEDURES}/finances${DbOrigin}`,
   accountant_assignments: `${BASE_PROCEDURES}/accountant-assignments`,
+  annual_declarations: `${BASE_PROCEDURES}/annual-declarations`,
   stripe: `${BASE_PROCEDURES}/stripe`,
   payment_link: `${BASE_PROCEDURES}/payment-link`,
   referrals: `${BASE_PROCEDURES}/referrals`,
@@ -56,6 +57,10 @@ export const API_BASE_URLS = {
   empresas: `${BASE_PROCEDURES}/empresas`,
   // Perfil Empresa, lado empresa ("Mi empresa": la alianza sale del token). Sin /SQLServer.
   empresa: `${BASE_PROCEDURES}/empresa`,
+  // Tips fiscales al cliente (spec-tips-fiscales): cliente, catálogo y cron. Sin /SQLServer.
+  tips: `${BASE_PROCEDURES}/tips`,
+  // Tips del expediente del cliente (api/taxpayers/{id}/tips). Sin /SQLServer.
+  taxpayer_tips: `${BASE_PROCEDURES}/taxpayers`,
   // Lado de la persona: "Empresas que pueden ver mi información" (consentimiento). Sin /SQLServer.
   mis_empresas: `${BASE_PROCEDURES}/mis-empresas`,
   // Usuarios de mi empresa (Identity): alta, rol y baja de quien entra al portal de la empresa. Sin /SQLServer.
@@ -73,10 +78,18 @@ export const API_BASE_URLS = {
   user_notifications: `${BASE_PROCEDURES}/v1/user-notifications`,
   // Monitor de descargas SAT (solo Developer). Sin /SQLServer.
   download_monitor: `${BASE_PROCEDURES}/download-monitor`,
+  // Descarga especial (staff): solicitud puntual por RFC y rango + historial. Procedures, sin /SQLServer.
+  special_downloads: `${BASE_PROCEDURES}/special-downloads`,
+  // Simulador de STG (solo STG; en Producción responde 404). Procedures, sin /SQLServer.
+  staging_simulator: `${BASE_PROCEDURES}/staging-simulator`,
   // Cancelación comercial (gerencia de ventas): motivos, cancelar y reactivar declaraciones
   // viven en Procedures; búsqueda, listado del RFC e historial en Reports. Sin /SQLServer.
   cancellations: `${BASE_PROCEDURES}/cancellations`,
   cancellations_reports: `${BASE_REPORTS}/cancellations`,
+  // Canje de SAC de declaraciones canceladas por baja de régimen (estatus 18). Procedures, sin /SQLServer.
+  regime_cancellations: `${BASE_PROCEDURES}/regime-cancellations`,
+  // Modo de regularización 612 (SAC): maestro, seguimiento, historial, vista previa y cambio de modo. Procedures, sin /SQLServer.
+  regularization_modes: `${BASE_PROCEDURES}/regularization-modes`,
   // Baja/reactivación de contribuyente (Identity, TaxpayerDeactivationController): ruta base
   // `api/taxpayers/{id}/...` sin /SQLServer, distinta del TaxpayersController (`taxpayers`).
   taxpayer_deactivation: `${BASE_IDENTITY}/taxpayers`,

@@ -3,12 +3,15 @@
 import { AlertCircle, ArrowLeft, Download, FileCheck2, FileText, Loader2, ShieldCheck, ShieldOff } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { type CompanyDocumentKind, getCompanyPersonDocument } from '@/features/empresa/actions/getCompanyPersonDocument.action'
+import { getCompanyPersonDeductions } from '@/features/empresa/actions/empleados.action'
 import { getCompanyPersonFile } from '@/features/empresa/actions/getCompanyPersonFile.action'
 import {
   CONSENT_SCOPES,
   type CompanyPerson,
+  type CompanyPersonDeductions,
   type CompanyPersonFile,
   type EmpresaError,
+  annualStatusMeta,
   relationLabel,
   stageLabel,
 } from '@/features/empresa/types'
@@ -151,7 +154,7 @@ export function PersonaExpedientePanel({ person, partnershipId, onClose }: { per
 
 type TabProps = { file: CompanyPersonFile; has: (bit: number) => boolean; partnershipId?: number }
 
-function ResumenTab({ file, has }: TabProps) {
+function ResumenTab({ file, has, partnershipId }: TabProps) {
   const { person, fiscal } = file
   const recs = recommendations(file, has)
   return (
@@ -181,14 +184,76 @@ function ResumenTab({ file, has }: TabProps) {
           <FindingRow label="RFC declarado" value={<span className="emp-mono">{person.rfcDeclared ?? '—'}</span>} />
           {person.externalId && <FindingRow label="Id interno" value={person.externalId} />}
           {(person.city || person.state) && <FindingRow label="Ubicación" value={[person.city, person.state].filter(Boolean).join(', ')} />}
+          {(person.area || person.branch) && <FindingRow label="Área · Sucursal" value={[person.area, person.branch].filter(Boolean).join(' · ')} />}
         </div>
       </div>
+      {/* Producto Empleados (spec-vista-empresarial-empleados §6): anual del ejercicio y gastos por categoría. */}
+      {person.annual && <AnualBlock person={person} partnershipId={partnershipId} authorized={has(64)} />}
       <div className="emp-card">
         <SectionTitle>Recomendaciones prioritarias</SectionTitle>
         {recs.length === 0 ? (
           <p className="text-[12.5px] m-0" style={{ color: 'var(--ink-400)' }}>Sin recomendaciones pendientes.</p>
         ) : (
           recs.map((r) => <FindingRow key={r.text} label={r.text} dot={r.dot} />)
+        )}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Producto Empleados: estatus de la anual del ejercicio (viene en el expediente) y gastos deducibles por categoría
+ * (se piden aparte y solo si la persona autorizó ese alcance). Nunca facturas ni proveedores; del 69-B solo el conteo.
+ */
+function AnualBlock({ person, partnershipId, authorized }: { person: CompanyPerson; partnershipId?: number; authorized: boolean }) {
+  const annual = person.annual
+  const [gastos, setGastos] = useState<CompanyPersonDeductions | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (!authorized || !annual) return
+    let alive = true
+    setLoading(true)
+    void (async () => {
+      const res = await getCompanyPersonDeductions(person.id, { fiscalYear: annual.fiscalYear, partnershipId })
+      if (!alive) return
+      if (res.success) setGastos(res.value)
+      setLoading(false)
+    })()
+    return () => {
+      alive = false
+    }
+  }, [person.id, partnershipId, authorized, annual])
+
+  if (!annual) return null
+  const meta = annualStatusMeta(annual.status)
+  const total = gastos?.categories.reduce((a, c) => a + c.amount, 0) ?? 0
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="emp-card">
+        <SectionTitle>Declaración anual {annual.fiscalYear}</SectionTitle>
+        <FindingRow label="Estatus" value={<Pill tone={meta.tone}>{annual.statusLabel}</Pill>} />
+        <FindingRow label="Avance" value={`${annual.progress}%`} />
+        {annual.step && <FindingRow label="Paso actual" value={annual.step} />}
+        <FindingRow label="Última actividad" value={annual.lastActivityAt ? fmtDate(annual.lastActivityAt) : '—'} />
+        <FindingRow label="Cupo" value={annual.assigned ? 'Consume una declaración del plan' : 'Sin asignación en el plan'} />
+      </div>
+      <div className="emp-card">
+        <SectionTitle sub="Por categoría; sin facturas ni proveedores">Gastos deducibles {annual.fiscalYear}</SectionTitle>
+        {!authorized ? (
+          <NoAuth text="La persona no ha autorizado compartir el resumen de sus gastos deducibles." />
+        ) : loading ? (
+          <div className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--ink-500)' }}><Loader2 size={15} className="animate-spin" /> Cargando…</div>
+        ) : !gastos || gastos.categories.length === 0 ? (
+          <p className="text-[12.5px] m-0" style={{ color: 'var(--ink-400)' }}>Aún no ha capturado gastos deducibles.</p>
+        ) : (
+          <>
+            {gastos.categories.map((c) => (
+              <FindingRow key={c.deductionTypeId} label={c.name} value={fmtMxn(c.amount)} />
+            ))}
+            <FindingRow label={<b>Total</b>} value={<b>{fmtMxn(total)}</b>} />
+            <FindingRow label="Comprobantes con emisor en 69-B" value={gastos.list69Invoices > 0 ? <Pill tone="red">{gastos.list69Invoices}</Pill> : <Pill tone="green">Ninguno</Pill>} />
+          </>
         )}
       </div>
     </div>

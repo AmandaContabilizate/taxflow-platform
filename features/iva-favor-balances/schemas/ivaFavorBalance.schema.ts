@@ -13,18 +13,18 @@ const dosDecimales = (n: number) => Math.abs(Math.round(n * 100) - n * 100) < 1e
 
 const monto = (campo: string) =>
   z
-    .number({ invalid_type_error: `${campo}: captura un número.` })
+    .number({ error: `${campo}: captura un número.` })
     .finite(`${campo}: captura un número.`)
     .refine(dosDecimales, `${campo}: máximo dos decimales.`)
 
 const campos = {
   originFiscalYear: z
-    .number({ invalid_type_error: 'Captura el ejercicio de origen.' })
+    .number({ error: 'Captura el ejercicio de origen.' })
     .int('El ejercicio es un año de cuatro dígitos.')
     .min(2014, 'El ejercicio de origen no puede ser anterior a 2014.')
     .max(2100, 'Ejercicio inválido.'),
   originMonth: z
-    .number({ invalid_type_error: 'Elige el mes de origen.' })
+    .number({ error: 'Elige el mes de origen.' })
     .int()
     .min(1, 'Elige el mes de origen.')
     .max(12, 'Elige el mes de origen.'),
@@ -33,9 +33,7 @@ const campos = {
     .string()
     .trim()
     .regex(/^\d{6,20}$/, 'El folio de operación son solo dígitos (de 6 a 20).'),
-  declarationType: z.enum(DECLARATION_TYPES, {
-    errorMap: () => ({ message: 'Elige si la declaración fue Normal o Complementaria.' }),
-  }),
+  declarationType: z.enum(DECLARATION_TYPES, { error: 'Elige si la declaración fue Normal o Complementaria.' }),
   presentedDate: z
     .string()
     .trim()

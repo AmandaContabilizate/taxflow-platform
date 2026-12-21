@@ -32,6 +32,7 @@ export async function getDeclarationTaxpayers(
     statusId,
     accountantUserId,
     origins,
+    downloads,
   } = parsed.data
 
   try {
@@ -49,6 +50,7 @@ export async function getDeclarationTaxpayers(
         statusId,
         accountantUserId,
         origins,
+        downloads,
       }),
       'declaration',
     )

@@ -27,6 +27,21 @@ export interface FiscalScoreError {
 // Error compartido por las acciones de declaraciones.
 export type DeclarationsError = FiscalScoreError
 
+// --- Límite del Recalcular completo (por declaración) ---
+
+/** GET recalculate/puede-ejecutar. Solo lectura. No bloquea: el POST siempre recalcula y, dentro de la ventana, lo hace sin Claude. */
+export interface RecalculateAvailability {
+  /** Siempre true desde REQ-028: el límite ya no bloquea, solo apaga Claude. */
+  puedeRecalcular: boolean
+  /** false dentro de la ventana de horas: el recálculo corre sin llamar a Claude. Opcional por back viejo. */
+  iaDisponible?: boolean
+  horasEntreRecalculos: number
+  /** ISO 8601: inicio del último Recalcular completo dentro de la ventana. null si no hay. */
+  ultimoRecalculoUtc: string | null
+  /** ISO 8601: desde cuándo se puede volver a recalcular. null si no hay límite activo. */
+  disponibleDesdeUtc: string | null
+}
+
 // --- Descarga de archivos SAT bajo demanda (contador) ---
 
 /**
@@ -113,8 +128,30 @@ export function declarationDownloadErrorMessage(
   }
 }
 
+// --- Modo secuencial (régimen 612) ---
+/** Por qué una declaración en estatus 20 "En espera" todavía no avanza (`SequenceBlockReason` del back). */
+export type SequenceHoldReason =
+  | 'NoChoice'
+  | 'WaitingPreviousPresentation'
+  | 'WaitingComplement'
+  | 'WaitingAcknowledgmentRead'
+  | 'AcknowledgmentUnreadable'
+  | 'WaitingFullAcknowledgment'
+  | 'WaitingPayment'
+  | 'WaitingPaymentEvidence'
+  | 'PaymentOverdue'
+
+/** Motivo de espera; solo viene en estatus 20 (el back ya trae el texto listo para mostrar). */
+export interface SequenceHold {
+  reason: SequenceHoldReason | string
+  message: string
+  blockingDeclarationId?: number | null
+  blockingFiscalYear?: number | null
+  blockingMonth?: number | null
+}
+
 // --- Regularizaciones ---
-export type RegularizationBadge = 'NoPresentada' | 'NecesitaCorreccion' | 'EnProceso'
+export type RegularizationBadge = 'NoPresentada' | 'NecesitaCorreccion' | 'EnProceso' | 'EnEspera'
 
 export interface RegularizationMonth {
   declarationId: number
@@ -125,8 +162,13 @@ export interface RegularizationMonth {
   statusLabel: string
   isContracted: boolean
   badge: RegularizationBadge
+  /** Solo en estatus 20 (En espera). */
+  sequenceHold?: SequenceHold | null
   /** 0 = Normal; >0 = complementaria comprada (llega como mes contratado). */
   complementNumber?: number
+  taxRegimeId?: number | null
+  regimeSatCode?: string | null
+  regimeName?: string | null
 }
 
 export interface Regularizations {
@@ -139,7 +181,7 @@ export interface Regularizations {
 }
 
 // --- Plan a futuro ---
-export type FuturePlanBadge = 'Siguiente' | 'Programada'
+export type FuturePlanBadge = 'Siguiente' | 'Programada' | 'EnEspera'
 
 export interface FuturePlanItem {
   declarationId: number
@@ -149,6 +191,11 @@ export interface FuturePlanItem {
   statusId: number
   statusLabel: string
   badge: FuturePlanBadge
+  /** Solo en estatus 20 (En espera). */
+  sequenceHold?: SequenceHold | null
+  taxRegimeId?: number | null
+  regimeSatCode?: string | null
+  regimeName?: string | null
 }
 
 export interface FuturePlan {
@@ -180,6 +227,10 @@ export interface AllDeclarationItem {
   submittedAt: string | null
   /** 0 = Normal; >0 = complementaria comprada (sustituye a la Normal del periodo). */
   complementNumber?: number
+  /** Complementarias del mismo periodo y régimen (el back nuevo lo manda; viejo: ausente). */
+  complementCount?: number
+  /** Solo en estatus 20 (En espera). */
+  sequenceHold?: SequenceHold | null
 }
 
 export interface AllDeclarations {
@@ -265,6 +316,8 @@ export interface RecalculatedClassification {
 export interface RecalculationInputSummary {
   issuedXmlCount: number
   receivedXmlCount: number
+  thirdPartyXmlCount?: number
+  manualIncomeCount?: number
   totalXmlCount: number
   manualDeductions: number
   yearToDateIvaFavor: number | null
@@ -384,6 +437,8 @@ export interface DeclarationPeriodInvoice {
   status: string
   /** true = el contribuyente es el emisor. */
   isIssued: boolean
+  /** CFDI a cuenta de terceros: importes de la parte del contribuyente. */
+  isThirdParty?: boolean
   declarationId: number | null
   /** null = todavía no se ha clasificado. */
   isDeductible: boolean | null
@@ -417,6 +472,8 @@ export interface DeclarationPeriodInvoice {
    */
   parentInvoiceUuids?: string[] | null
   ivaAmount: number | null
+  /** true = PPD cuyo IVA ya viaja en un CFDI de Pago de esta lista con IVA; no se suma con el pago. Ausente en backs anteriores. */
+  ivaEnComplementos?: boolean
   paymentMethodCode: string | null
   paymentMethodName: string | null
   wayOfPaymentCode: string | null
@@ -432,10 +489,21 @@ export interface DeclarationPeriodInvoice {
   emitterRegimeName?: string | null
   /** Otras declaraciones donde ya se calculó esta factura. Vacío/ausente = ninguna. */
   usedInDeclarations?: InvoiceUsage[] | null
+  /** Régimen al que el contador asignó la factura a mano; null = el del XML. */
+  assignedRegimeId?: number | null
+  assignedRegimeCode?: string | null
+  assignedRegimeName?: string | null
   /** E3: factura de otro régimen del contribuyente, visible pero no computable. */
   isOtherRegime: boolean
   /** PPD sin complemento: descargada, visible, pero no computable hasta que se pague. Independiente de isOtherRegime. */
   isPpdWithoutComplement: boolean
+  /**
+   * Sin régimen en el XML (recibidas 3.3) y el contribuyente tiene varios regímenes:
+   * visible, no computable hasta que el contador la asigne a un régimen.
+   */
+  requiresRegimeAssignment?: boolean
+  /** Versión del CFDI: "3.3", "4.0" (retenciones: "1.0", "2.0"). */
+  cfdiVersion?: string | null
 }
 
 /**
@@ -454,6 +522,85 @@ export interface InvoiceUsage {
   statusId: number
   statusName: string | null
   isPresented: boolean
+}
+
+/** Respuesta de POST /{declarationId}/third-party-invoices. */
+export interface ThirdPartyInvoiceResult {
+  invoiceId: number
+  linkId: number
+  uuid: string
+  emitterRfc: string
+  emitterName: string | null
+  receiverRfc: string
+  invoiceDate: string
+  regimeCode: string
+  thirdPartyRegimeCode: string | null
+  conceptsCount: number
+  subTotal: number
+  discount: number
+  transferredIva: number
+  total: number
+  createdInvoice: boolean
+  message: string
+}
+
+/** Respuesta de DELETE /{declarationId}/third-party-invoices/{invoiceId}. */
+export interface ThirdPartyInvoiceRemoval {
+  invoiceId: number
+  removed: boolean
+  message: string
+}
+
+export type ManualIncomeIvaRate = '16' | '8' | '0' | 'EXENTO'
+
+/** Ingreso capturado a mano, sin CFDI (GET /{declarationId}/manual-incomes). */
+export interface ManualIncome {
+  id: number
+  incomeDate: string
+  concept: string
+  counterparty: string | null
+  classificationId: number | null
+  classificationName: string | null
+  ivaRate: ManualIncomeIvaRate
+  subtotal: number
+  transferredIva: number
+  total: number
+  createdAt: string
+  createdByName: string | null
+  message?: string
+}
+
+/** Cuerpo de POST /{declarationId}/manual-incomes. */
+export interface ManualIncomeInput {
+  incomeDate: string
+  concept: string
+  subtotal: number
+  ivaRate: ManualIncomeIvaRate
+  classificationId?: number | null
+  counterparty?: string | null
+}
+
+/** Respuesta de DELETE /{declarationId}/manual-incomes/{id}. */
+export interface ManualIncomeRemoval {
+  id: number
+  removed: boolean
+  message: string
+}
+
+/** Respuesta de POST /{declarationId}/invoices/{invoiceId}/assign-regime. */
+export interface InvoiceRegimeAssignmentResult {
+  invoiceId: number
+  uuid: string
+  regimeId: number
+  regimeCode: string | null
+  regimeName: string | null
+  previousRegimeId: number | null
+  previousRegimeCode: string | null
+  /** Declaraciones de otro régimen, sin presentar, de las que salió la factura. */
+  removedFrom: InvoiceUsage[]
+  /** Declaraciones de otro régimen ya presentadas que la incluyeron; no se modifican. */
+  presentedIn: InvoiceUsage[]
+  message: string
 }
 
 export interface DeclarationPeriodInvoiceConcept {
@@ -645,6 +792,8 @@ export interface ClientDeclarationInvoice {
   isIssued: boolean
   /** null = el clasificador todavia no la evaluo. */
   isDeductible: boolean | null
+  /** Conceptos con clave 01010101 en el CFDI (aviso de genéricos). Opcional hasta que el back lo envíe. */
+  genericConceptCount?: number
 }
 
 // --- Comentarios ---
@@ -748,6 +897,8 @@ export interface TaxpayerDeclarationItem {
   legalName?: string | null
   /** Semáforo de posteo; sólo viene en estatus 11 (PorPresentar). */
   postingReadiness?: PostingReadiness | null
+  /** Motivo de espera; solo viene en estatus 20 (En espera, modo secuencial 612). */
+  sequenceHold?: SequenceHold | null
   /** `Declaration.CreteAt`: alta de la fila; puede ser anterior a la compra (se reutilizan filas del scraper). */
   createdAt?: string | null
   /** `SaleDeclaration.AssignedAt` de la liga activa: cuándo se asignó la declaración a la venta. */

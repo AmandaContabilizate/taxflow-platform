@@ -93,7 +93,7 @@ const toNum = (s: string) => {
 
 type Errors = Partial<Record<keyof Draft, string>>
 
-function issuesToErrors(issues: { path: (string | number)[]; message: string }[]): Errors {
+function issuesToErrors(issues: { path: PropertyKey[]; message: string }[]): Errors {
   const out: Errors = {}
   for (const i of issues) {
     const k = String(i.path[0] ?? '') as keyof Draft

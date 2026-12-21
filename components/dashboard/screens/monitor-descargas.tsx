@@ -25,7 +25,7 @@ import type {
 } from '@/features/downloads/types'
 import { downloadFile } from '@/lib/common/downloadFile'
 import { MONO } from '../constants'
-import { selectStyle } from '../operaciones/purchased-declarations'
+import { selectStyle } from '../operaciones/select-style'
 import { useHasPermission } from '../permissions'
 import { useUrlState } from '../url-state'
 import { Badge, type BadgeKind, Card, ErrorState, HelpBox, NoAccessState } from '../ui'
