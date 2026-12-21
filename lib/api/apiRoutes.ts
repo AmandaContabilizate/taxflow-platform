@@ -568,6 +568,29 @@ export const API_ROUTES = {
     // GET · solo lectura. Devuelve `{ url, token }` del reporte del cliente.
     REPORT_LINK: (declarationId: number) => `/${declarationId}/report-link`,
   },
+  // Declaraciones anuales compradas (Procedures `api/annual-declarations`). apiType
+  // "annual_declarations". Policy Contador.ReadTramites.
+  ANNUAL_DECLARATIONS: {
+    LIST: (q: {
+      year?: number;
+      statusId?: number;
+      accountantUserId?: string;
+      search?: string;
+      skip?: number;
+      take?: number;
+    } = {}) => {
+      const p = new URLSearchParams();
+      if (q.year) p.set("year", String(q.year));
+      if (q.statusId) p.set("statusId", String(q.statusId));
+      if (q.accountantUserId) p.set("accountantUserId", q.accountantUserId);
+      if (q.search) p.set("search", q.search);
+      p.set("skip", String(q.skip ?? 0));
+      p.set("take", String(q.take ?? 50));
+      return `?${p.toString()}`;
+    },
+    // POST multipart · `file` (PDF) y `notes` opcional. Marca Presentada.
+    DOCUMENT: (procedureId: number) => `/${procedureId}/document`,
+  },
   SALES_OPS: {
     PROCEDURES: (skip = 0, take = 500) =>
       `/procedures?skip=${skip}&take=${take}`,
