@@ -589,7 +589,7 @@ export function DeclarationDetail({ declaration: d, onBack, currentUser }: Props
                 )
               }
               kind="ghost"
-              disabled={recalc.running || !recalc.ready || !!recalc.cooldown}
+              disabled={recalc.running || !recalc.ready}
               title={
                 recalc.ready
                   ? 'Vuelve a calcular ISR/IVA con los comprobantes del período'
@@ -679,7 +679,7 @@ export function DeclarationDetail({ declaration: d, onBack, currentUser }: Props
         </div>
       )}
 
-      {!soloConsulta && !cancelled && <RecalcCooldownNotice cooldown={recalc.cooldown} />}
+      {!soloConsulta && !cancelled && <RecalcCooldownNotice iaEnPausa={recalc.iaEnPausa} />}
 
       {es612 && pendienteRecalculo && !soloConsulta && (
         <div
@@ -694,7 +694,7 @@ export function DeclarationDetail({ declaration: d, onBack, currentUser }: Props
           <button
             type="button"
             onClick={startRecalc}
-            disabled={recalc.running || !recalc.ready || !!recalc.cooldown}
+            disabled={recalc.running || !recalc.ready}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[12.5px] font-bold transition hover:opacity-90 disabled:opacity-60"
             style={{ background: 'var(--card)', border: '1px solid var(--border-strong)', color: 'var(--foreground)' }}
           >
