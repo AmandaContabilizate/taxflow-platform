@@ -142,11 +142,13 @@ async function request<T>(
     payload = usingFormData ? (body as BodyInit) : JSON.stringify(body);
   }
 
+  // `options` va primero: su `headers` ya está mezclado arriba, y esparcido al final reemplazaba la mezcla completa
+  // (se perdían Content-Type y Authorization; Identity respondía 415 al alta de aliado).
   const response = await fetch(url, {
+    ...options,
     method,
     headers,
     body: payload,
-    ...options,
   });
 
   // Read body once as text — más seguro con respuestas vacías o no-JSON.
