@@ -599,15 +599,37 @@ const bySatCode = (a: ExpedienteRegimen, b: ExpedienteRegimen) =>
 const byStartDate = (a: ExpedienteRegimen, b: ExpedienteRegimen) =>
   a.startDate === b.startDate ? 0 : a.startDate == null ? 1 : b.startDate == null ? -1 : a.startDate.localeCompare(b.startDate)
 
+/** Historial cronológico; a igual fecha de alta, el activo va al final. */
+const byHistorial = (a: ExpedienteRegimen, b: ExpedienteRegimen) =>
+  byStartDate(a, b) || Number(a.isActive) - Number(b.isActive)
+
 /**
- * Campo "Régimen" del resumen: sólo los activos (por clave SAT). Los dados de baja quedan detrás de
- * "Ver historial", con su fecha de alta y de baja; abierto, el campo toma el ancho de la tarjeta.
+ * Ejercicios hacia atrás en que se trabajan declaraciones: el backend no siembra periodos antes del
+ * 1 de enero de (año actual − 5) (`floorYear` en SqlServerDbService, `YearsBack` en EvaluateTaxpayerHandler).
+ */
+const DECLARATION_WINDOW_YEARS = 5
+
+/** Fondo suave de marca, legible en claro y en oscuro. */
+const ACTIVE_ROW_BG = 'color-mix(in srgb, var(--brand-500) 10%, transparent)'
+
+/**
+ * Campo "Régimen" del resumen: sólo los activos (por clave SAT). "Ver historial" muestra todas las ligas
+ * en orden cronológico: las activas resaltadas y sin fecha de baja (así se ve un régimen dado de baja y
+ * dado de alta de nuevo), y en gris las bajas anteriores a la ventana de 5 años. Abierto, el campo toma
+ * el ancho de la tarjeta.
  */
 function RegimenesResumen({ regimenes }: { regimenes: ExpedienteRegimen[] }) {
   const [showHistory, setShowHistory] = useState(false)
   const activos = useMemo(() => regimenes.filter((r) => r.isActive).sort(bySatCode), [regimenes])
-  const inactivos = useMemo(() => regimenes.filter((r) => !r.isActive).sort(byStartDate), [regimenes])
-  const historyOpen = showHistory && inactivos.length > 0
+  const hasInactivos = regimenes.some((r) => !r.isActive)
+  const historial = useMemo(() => [...regimenes].sort(byHistorial), [regimenes])
+  const historyOpen = showHistory && hasInactivos
+
+  const windowYear = new Date().getFullYear() - DECLARATION_WINDOW_YEARS
+  const windowStart = `${windowYear}-01-01`
+  const isOutsideWindow = (r: ExpedienteRegimen) => !r.isActive && r.endDate != null && r.endDate < windowStart
+  const outsideLabel = `Baja anterior al 1 ene ${windowYear}`
+  const hasOutside = historial.some(isOutsideWindow)
 
   return (
     <div className={historyOpen ? 'sm:col-span-2' : undefined}>
@@ -627,7 +649,7 @@ function RegimenesResumen({ regimenes }: { regimenes: ExpedienteRegimen[] }) {
         )}
       </div>
 
-      {inactivos.length > 0 && (
+      {hasInactivos && (
         <button
           type="button"
           onClick={() => setShowHistory((v) => !v)}
@@ -635,32 +657,73 @@ function RegimenesResumen({ regimenes }: { regimenes: ExpedienteRegimen[] }) {
           className="mt-1 text-[12px] font-bold underline underline-offset-2 cursor-pointer"
           style={{ color: 'var(--brand-700)' }}
         >
-          {historyOpen ? 'Ocultar historial' : `Ver historial (${inactivos.length})`}
+          {historyOpen ? 'Ocultar historial' : `Ver historial (${historial.length})`}
         </button>
       )}
 
       {historyOpen && (
-        <div className="mt-2 overflow-x-auto rounded-lg" style={{ border: '1px solid var(--border)' }}>
-          <table className="w-full text-[12.5px]">
-            <thead>
-              <tr style={{ background: 'var(--ink-50, var(--input))', color: 'var(--ink-500)' }}>
-                {['Fecha de alta', 'Fecha de baja', 'Clave SAT', 'Descripción'].map((h) => (
-                  <th key={h} className="text-left font-bold px-3 py-1.5 whitespace-nowrap">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {inactivos.map((r) => (
-                <tr key={r.taxPayerTaxRegimeId} style={{ borderTop: '1px solid var(--border)', color: 'var(--ink-700)' }}>
-                  <td className="px-3 py-1.5 whitespace-nowrap">{formatDay(r.startDate)}</td>
-                  <td className="px-3 py-1.5 whitespace-nowrap">{formatDay(r.endDate)}</td>
-                  <td className="px-3 py-1.5"><code style={{ ...MONO, fontSize: '11.5px' }}>{r.satCode ?? '—'}</code></td>
-                  <td className="px-3 py-1.5">{r.name}</td>
+        <>
+          <div className="mt-2 overflow-x-auto rounded-lg" style={{ border: '1px solid var(--border)' }}>
+            <table className="w-full text-[12.5px]">
+              <thead>
+                <tr style={{ background: 'var(--ink-50, var(--input))', color: 'var(--ink-500)' }}>
+                  {['Fecha de alta', 'Fecha de baja', 'Clave SAT', 'Descripción'].map((h) => (
+                    <th key={h} className="text-left font-bold px-3 py-1.5 whitespace-nowrap">{h}</th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {historial.map((r) => {
+                  const outside = isOutsideWindow(r)
+                  return (
+                    <tr
+                      key={r.taxPayerTaxRegimeId}
+                      title={
+                        outside
+                          ? `${outsideLabel}: fuera de los ${DECLARATION_WINDOW_YEARS} años en que se trabajan declaraciones`
+                          : undefined
+                      }
+                      style={{
+                        borderTop: '1px solid var(--border)',
+                        color: r.isActive ? 'var(--ink-900)' : outside ? 'var(--ink-400)' : 'var(--ink-700)',
+                        background: r.isActive ? ACTIVE_ROW_BG : undefined,
+                        fontWeight: r.isActive ? 600 : undefined,
+                        opacity: outside ? 0.6 : undefined,
+                      }}
+                    >
+                      <td className="px-3 py-1.5 whitespace-nowrap">{formatDay(r.startDate)}</td>
+                      <td className="px-3 py-1.5 whitespace-nowrap">
+                        {r.isActive ? <Badge kind="brand">Vigente</Badge> : formatDay(r.endDate)}
+                      </td>
+                      <td className="px-3 py-1.5"><code style={{ ...MONO, fontSize: '11.5px' }}>{r.satCode ?? '—'}</code></td>
+                      <td className="px-3 py-1.5">{r.name}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] font-medium" style={{ color: 'var(--ink-500)' }}>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden
+                className="inline-block h-2.5 w-2.5 rounded-sm"
+                style={{ background: ACTIVE_ROW_BG, border: '1px solid var(--brand-500)' }}
+              />
+              Vigente
+            </span>
+            {hasOutside && (
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden
+                  className="inline-block h-2.5 w-2.5 rounded-sm"
+                  style={{ background: 'var(--ink-400)', opacity: 0.6 }}
+                />
+                {outsideLabel} (fuera de la ventana de {DECLARATION_WINDOW_YEARS} años)
+              </span>
+            )}
+          </div>
+        </>
       )}
     </div>
   )
