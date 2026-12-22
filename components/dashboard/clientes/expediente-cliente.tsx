@@ -688,7 +688,6 @@ function RegimenesResumen({ regimenes }: { regimenes: ExpedienteRegimen[] }) {
                         color: r.isActive ? 'var(--ink-900)' : outside ? 'var(--ink-400)' : 'var(--ink-700)',
                         background: r.isActive ? ACTIVE_ROW_BG : undefined,
                         fontWeight: r.isActive ? 600 : undefined,
-                        opacity: outside ? 0.6 : undefined,
                       }}
                     >
                       <td className="px-3 py-1.5 whitespace-nowrap">{formatDay(r.startDate)}</td>
@@ -717,7 +716,7 @@ function RegimenesResumen({ regimenes }: { regimenes: ExpedienteRegimen[] }) {
                 <span
                   aria-hidden
                   className="inline-block h-2.5 w-2.5 rounded-sm"
-                  style={{ background: 'var(--ink-400)', opacity: 0.6 }}
+                  style={{ background: 'var(--ink-400)' }}
                 />
                 {outsideLabel} (fuera de la ventana de {DECLARATION_WINDOW_YEARS} años)
               </span>
