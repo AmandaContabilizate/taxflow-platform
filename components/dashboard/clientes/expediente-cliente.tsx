@@ -15,6 +15,7 @@ import {
   Mail,
   Package,
   Phone,
+  RotateCcw,
   ShieldAlert,
   ShieldCheck,
   ShoppingCart,
@@ -34,6 +35,7 @@ import {
 } from '@/features/taxpayers/actions/getDocumentMetadata.action'
 import {
   ACCOUNT_STATUS_LABEL,
+  bajaByLabel,
   type ExpedienteCliente,
   type ExpedientePeriodo,
   type ExpedienteRegimen,
@@ -47,7 +49,8 @@ import {
 import { DeactivateTaxpayerModal } from './deactivate-taxpayer-modal'
 import { StaffEmailChangeModal } from './staff-email-change-modal'
 import { DISPLAY, MONO } from '../constants'
-import { AccountStatusChip } from '../cancelaciones/parts'
+import { AccountStatusChip, Notice, REACTIVATE_CLAIM, isDeactivated } from '../cancelaciones/parts'
+import { useUrlState } from '../url-state'
 import { Badge, Btn, Card, CiecUpdateModal, CiecValidationBadge, ErrorState, NoAccessState, Tabs, isForbiddenError } from '../ui'
 import { ArmarVentaModal } from './armar-venta-modal'
 import { VentasAbiertas } from './ventas-abiertas'
@@ -220,6 +223,8 @@ export function ExpedienteCliente({ taxpayerId, permissions, onBack, initialTab 
   }
 
   const ciecOk = data.passwordState === 1
+  // Baja en Contabilízate (ARCO): la CIEC se borró, así que no hay nada que validar.
+  const deactivated = isDeactivated(data.accountStatusId)
   const initials = data.legalName
     .split(' ')
     .slice(0, 2)
@@ -227,6 +232,16 @@ export function ExpedienteCliente({ taxpayerId, permissions, onBack, initialTab 
     .join('')
 
   const activeTab = tabs[tab] ?? TAB_RESUMEN
+
+  // Sin recargar todo el expediente: la tarjeta de baja conserva su resultado (advertencias). La fecha se
+  // fija aquí para que el chip la muestre; el "quién" llega al recargar.
+  const handleDeactivated = (status: 2 | 3) => {
+    setData((prev) =>
+      prev
+        ? { ...prev, accountStatusId: status, passwordState: 0, deactivatedAt: new Date().toISOString(), baja: null }
+        : prev,
+    )
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -245,21 +260,27 @@ export function ExpedienteCliente({ taxpayerId, permissions, onBack, initialTab 
               <span className="text-[18px] font-extrabold tracking-tight" style={DISPLAY}>
                 {data.legalName}
               </span>
-              <AccountStatusChip accountStatusId={data.accountStatusId} deactivatedAt={data.deactivatedAt} hideActive />
-              <CiecValidationBadge
-                rfc={data.rfc}
-                ciecState={data.passwordState}
-                size="md"
-                onStateChange={(nextState) => {
-                  setData((prev) => (prev ? { ...prev, passwordState: nextState } : prev))
-                }}
-                onOpenUpdateModal={(r) => {
-                  setUpdateCiecRfc(r)
-                  setShowCiecModal(true)
-                }}
+              <AccountStatusChip
+                accountStatusId={data.accountStatusId}
+                deactivatedAt={data.deactivatedAt}
+                by={bajaByLabel(data.baja)}
+                hideActive
               />
-              {data.accountStatusId !== 1 && (
-                <Badge kind="danger">{ACCOUNT_STATUS_LABEL[data.accountStatusId] ?? 'Baja'}</Badge>
+              {deactivated ? (
+                <CiecBorradaChip />
+              ) : (
+                <CiecValidationBadge
+                  rfc={data.rfc}
+                  ciecState={data.passwordState}
+                  size="md"
+                  onStateChange={(nextState) => {
+                    setData((prev) => (prev ? { ...prev, passwordState: nextState } : prev))
+                  }}
+                  onOpenUpdateModal={(r) => {
+                    setUpdateCiecRfc(r)
+                    setShowCiecModal(true)
+                  }}
+                />
               )}
             </div>
             <div className="flex items-center gap-3 flex-wrap mt-1.5 text-[12.5px]" style={{ color: 'var(--ink-500)' }}>
@@ -292,6 +313,7 @@ export function ExpedienteCliente({ taxpayerId, permissions, onBack, initialTab 
         <TabResumen
           data={data}
           ciecOk={ciecOk}
+          canReactivate={permissions.includes(REACTIVATE_CLAIM)}
           onChangeEmail={canChangeEmail ? () => setShowEmailModal(true) : undefined}
         />
       )}
@@ -302,9 +324,7 @@ export function ExpedienteCliente({ taxpayerId, permissions, onBack, initialTab 
           taxpayerId={data.taxpayerId}
           rfc={data.rfc}
           accountStatusId={data.accountStatusId}
-          onDeactivated={(status) => {
-            setData((prev) => (prev ? { ...prev, accountStatusId: status, passwordState: 0 } : prev))
-          }}
+          onDeactivated={handleDeactivated}
         />
       )}
       {activeTab === TAB_CREDENCIALES && canCredentials && (
@@ -320,10 +340,7 @@ export function ExpedienteCliente({ taxpayerId, permissions, onBack, initialTab 
             setShowCiecModal(true)
           }}
           canDeactivate={canDeactivate}
-          onDeactivated={(status) => {
-            // Sin recargar todo el expediente: la tarjeta conserva el resultado (advertencias).
-            setData((prev) => (prev ? { ...prev, accountStatusId: status, passwordState: 0 } : prev))
-          }}
+          onDeactivated={handleDeactivated}
         />
       )}
       {activeTab === TAB_PRODUCTOS && (
@@ -536,59 +553,156 @@ function EquipoChip({ nombre, rol }: { nombre: string | null; rol: string }) {
   )
 }
 
-function TabResumen({ data, ciecOk, onChangeEmail }: { data: ExpedienteCliente; ciecOk: boolean; onChangeEmail?: () => void }) {
+function TabResumen({
+  data,
+  ciecOk,
+  canReactivate,
+  onChangeEmail,
+}: {
+  data: ExpedienteCliente
+  ciecOk: boolean
+  canReactivate: boolean
+  onChangeEmail?: () => void
+}) {
   const presentadas = data.periodos.filter((p) => p.presentada).length
+  const deactivated = isDeactivated(data.accountStatusId)
   return (
-    <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
-      <Card>
-        <div className="px-5 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
-          <div className="text-[14.5px] font-extrabold" style={DISPLAY}>Datos del cliente</div>
-          <div className="text-[12px]" style={{ color: 'var(--ink-500)' }}>Información fiscal y de contacto.</div>
-        </div>
-        <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Dato label="RFC"><code style={{ ...MONO, fontSize: '12.5px' }}>{data.rfc}</code></Dato>
-          <RegimenesResumen regimenes={data.regimenes} />
-          <Dato label="Correo">
-            <span className="inline-flex items-center gap-2 flex-wrap">
-              <span className="break-all">{data.email ?? '—'}</span>
-              {onChangeEmail && (
-                <Btn size="sm" kind="ghost" onClick={onChangeEmail}>
-                  Cambiar
-                </Btn>
-              )}
-            </span>
-          </Dato>
-          <Dato label="Teléfono">{data.phone ?? '—'}</Dato>
-          <Dato label="Fecha de creación">{fmtDate(data.createdAt)}</Dato>
-          <Dato label="Ventas pagadas">{String(data.ventasPagadas)}</Dato>
-        </div>
-      </Card>
-
-      <Card>
-        <div className="px-5 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
-          <div className="text-[14.5px] font-extrabold" style={DISPLAY}>Estado operativo</div>
-          <div className="text-[12px]" style={{ color: 'var(--ink-500)' }}>Indicadores del expediente.</div>
-        </div>
-        <div className="p-3">
-          <IndicadorRow
-            icon={ciecOk ? <ShieldCheck size={15} style={{ color: 'var(--brand-700)' }} /> : <ShieldAlert size={15} style={{ color: 'var(--violet-ink)' }} />}
-            label="Credenciales SAT"
-            value={ciecOk ? 'Activas' : 'Revisar'}
-            tone={ciecOk ? 'ok' : 'warn'}
-          />
-          <IndicadorRow
-            icon={<Package size={15} style={{ color: 'var(--ink-500)' }} />}
-            label="Productos comprados"
-            value={String(data.productos.length)}
-          />
-          <IndicadorRow
-            icon={<Check size={15} style={{ color: 'var(--ink-500)' }} />}
-            label="Periodos presentados"
-            value={`${presentadas} de ${data.periodos.length}`}
-          />
-        </div>
-      </Card>
+    <div className="flex flex-col gap-4">
+      {deactivated && <BajaNotice data={data} canReactivate={canReactivate} />}
+      <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
+        <Card>
+          <div className="px-5 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
+            <div className="text-[14.5px] font-extrabold" style={DISPLAY}>Datos del cliente</div>
+            <div className="text-[12px]" style={{ color: 'var(--ink-500)' }}>Información fiscal y de contacto.</div>
+          </div>
+          <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Dato label="RFC"><code style={{ ...MONO, fontSize: '12.5px' }}>{data.rfc}</code></Dato>
+            <RegimenesResumen regimenes={data.regimenes} />
+            <Dato label="Correo">
+              <span className="inline-flex items-center gap-2 flex-wrap">
+                <span className="break-all">{data.email ?? '—'}</span>
+                {onChangeEmail && (
+                  <Btn size="sm" kind="ghost" onClick={onChangeEmail}>
+                    Cambiar
+                  </Btn>
+                )}
+              </span>
+            </Dato>
+            <Dato label="Teléfono">{data.phone ?? '—'}</Dato>
+            <Dato label="Fecha de creación">{fmtDate(data.createdAt)}</Dato>
+            <Dato label="Ventas pagadas">{String(data.ventasPagadas)}</Dato>
+          </div>
+        </Card>
+  
+        <Card>
+          <div className="px-5 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
+            <div className="text-[14.5px] font-extrabold" style={DISPLAY}>Estado operativo</div>
+            <div className="text-[12px]" style={{ color: 'var(--ink-500)' }}>Indicadores del expediente.</div>
+          </div>
+          <div className="p-3">
+            {deactivated ? (
+              <IndicadorRow
+                icon={<KeyRound size={15} style={{ color: 'var(--ink-500)' }} />}
+                label="Credenciales SAT"
+                value="Borradas por la baja"
+              />
+            ) : (
+              <IndicadorRow
+                icon={ciecOk ? <ShieldCheck size={15} style={{ color: 'var(--brand-700)' }} /> : <ShieldAlert size={15} style={{ color: 'var(--violet-ink)' }} />}
+                label="Credenciales SAT"
+                value={ciecOk ? 'Activas' : 'Revisar'}
+                tone={ciecOk ? 'ok' : 'warn'}
+              />
+            )}
+            <IndicadorRow
+              icon={<Package size={15} style={{ color: 'var(--ink-500)' }} />}
+              label="Productos comprados"
+              value={String(data.productos.length)}
+            />
+            <IndicadorRow
+              icon={<Check size={15} style={{ color: 'var(--ink-500)' }} />}
+              label="Periodos presentados"
+              value={`${presentadas} de ${data.periodos.length}`}
+            />
+          </div>
+        </Card>
+      </div>
     </div>
+  )
+}
+
+/**
+ * Aviso de baja en Contabilízate (ARCO) arriba del Resumen: quién la dio, cuándo y por qué, que no es una
+ * baja ante el SAT, qué se borró y cómo se reactiva (Cancelaciones → "Reactivar cliente", solo Soft).
+ */
+function BajaNotice({ data, canReactivate }: { data: ExpedienteCliente; canReactivate: boolean }) {
+  const { setParams } = useUrlState()
+  const { baja } = data
+  const cuando = data.deactivatedAt ? ` el ${fmtDate(data.deactivatedAt)}` : ''
+  const definitiva = data.accountStatusId === 3
+  const tipo = definitiva ? 'baja definitiva' : 'baja'
+
+  let quien: string
+  if (!baja) quien = `Este cliente tiene ${tipo} en Contabilízate${cuando}.`
+  else if (baja.originCode === 'Client') quien = `El cliente se dio de ${tipo} en Contabilízate${cuando}.`
+  else quien = `${baja.byName?.trim() || 'Personal interno'} dio de ${tipo} al cliente en Contabilízate${cuando}.`
+
+  const nota = baja?.reasonNote?.trim()
+  const motivo = baja?.reasonDescription
+    ? ` Motivo: ${baja.reasonDescription}${nota ? ` («${nota}»)` : ''}.`
+    : ''
+
+  const handleGoReactivate = () => {
+    setParams({ s: 'cancelaciones', tp: data.taxpayerId, rfc: data.rfc, q: null, skip: null, tab: null, decl: null, regimen: null })
+    window.scrollTo(0, 0)
+  }
+
+  return (
+    <Notice kind="warning">
+      <div className="flex flex-col gap-1.5">
+        <div>
+          {quien}
+          {motivo}
+        </div>
+        <div className="font-normal">
+          No es una baja ante el SAT: su RFC y sus regímenes siguen igual. Se borraron su CIEC, su e.firma y sus
+          datos bancarios, y salió de la cartera de su contador.
+        </div>
+        {definitiva ? (
+          <div className="font-normal">Es una baja definitiva: no se puede reactivar.</div>
+        ) : (
+          <div className="font-normal flex flex-col gap-1.5">
+            {canReactivate ? (
+              <div>
+                <Btn size="sm" kind="ghost" onClick={handleGoReactivate}>
+                  <RotateCcw size={13} /> Reactivar en Cancelaciones
+                </Btn>
+              </div>
+            ) : (
+              <div>Para reactivarlo, pide a gerencia comercial o a SAC que lo reactive en Cancelaciones.</div>
+            )}
+            <div>
+              Al reactivarlo, el cliente vuelve a cargar su CIEC (y, si su cuenta quedó bloqueada, restablece su
+              contraseña con «Olvidé mi contraseña»), y Asignaciones le asigna contador.
+            </div>
+          </div>
+        )}
+      </div>
+    </Notice>
+  )
+}
+
+/** En lugar de "Sin Validar": tras la baja no hay CIEC que validar (se borró). */
+function CiecBorradaChip() {
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-semibold border text-[12px] whitespace-nowrap"
+      style={{ background: 'var(--ink-50)', color: 'var(--ink-500)', borderColor: 'var(--border)' }}
+      title="La baja en Contabilízate borró la CIEC. Si se reactiva, el cliente tiene que volver a cargarla."
+    >
+      <KeyRound size={13} className="shrink-0" />
+      CIEC borrada por la baja
+    </span>
   )
 }
 
@@ -778,6 +892,8 @@ function TabCredenciales({
   const [visible, setVisible] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Tras la baja (ARCO) la CIEC se borró: no hay contraseña que mostrar ni validar.
+  const deactivated = isDeactivated(data.accountStatusId)
 
   async function reveal() {
     if (password !== null) {
@@ -816,13 +932,17 @@ function TabCredenciales({
               </div>
             </div>
           </div>
-          <CiecValidationBadge
-            rfc={rfc}
-            ciecState={data.passwordState}
-            size="sm"
-            onStateChange={onStateChange}
-            onOpenUpdateModal={onOpenUpdateModal}
-          />
+          {deactivated ? (
+            <CiecBorradaChip />
+          ) : (
+            <CiecValidationBadge
+              rfc={rfc}
+              ciecState={data.passwordState}
+              size="sm"
+              onStateChange={onStateChange}
+              onOpenUpdateModal={onOpenUpdateModal}
+            />
+          )}
         </div>
 
         <div className="p-5 flex flex-col gap-4">
@@ -843,21 +963,25 @@ function TabCredenciales({
               </div>
               <div className="flex items-center justify-between gap-2">
                 <code style={{ ...MONO, fontSize: '14px', color: 'var(--ink-900)' }}>
-                  {visible && password !== null ? password : '••••••••••'}
+                  {deactivated ? '—' : visible && password !== null ? password : '••••••••••'}
                 </code>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void reveal()}
-                    title={visible ? 'Ocultar' : 'Mostrar'}
-                    className="inline-flex items-center gap-1 text-[11.5px] font-bold px-2 py-1 rounded-lg transition hover:opacity-80"
-                    style={{ background: 'var(--ink-50)', color: 'var(--ink-700)', border: '1px solid var(--border)' }}
-                  >
-                    {loading ? <Loader2 size={12} className="animate-spin" /> : visible ? <EyeOff size={12} /> : <Eye size={12} />}
-                    {visible ? 'Ocultar' : 'Mostrar'}
-                  </button>
-                  {password !== null && <CopyBtn value={password} label="contraseña" />}
-                </div>
+                {deactivated ? (
+                  <span className="text-[11.5px] font-bold" style={{ color: 'var(--ink-500)' }}>Borrada por la baja</span>
+                ) : (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void reveal()}
+                      title={visible ? 'Ocultar' : 'Mostrar'}
+                      className="inline-flex items-center gap-1 text-[11.5px] font-bold px-2 py-1 rounded-lg transition hover:opacity-80"
+                      style={{ background: 'var(--ink-50)', color: 'var(--ink-700)', border: '1px solid var(--border)' }}
+                    >
+                      {loading ? <Loader2 size={12} className="animate-spin" /> : visible ? <EyeOff size={12} /> : <Eye size={12} />}
+                      {visible ? 'Ocultar' : 'Mostrar'}
+                    </button>
+                    {password !== null && <CopyBtn value={password} label="contraseña" />}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -909,7 +1033,7 @@ function TabCredenciales({
           </div>
         </div>
         <div className="p-4 flex flex-col gap-4">
-          <CredencialCiec ciecOk={ciecOk} historial={data.ciecHistorial} />
+          <CredencialCiec ciecOk={ciecOk} deactivated={deactivated} historial={data.ciecHistorial} />
           <CredencialEfirmas efirmas={data.efirmas} />
         </div>
       </Card>
@@ -926,7 +1050,15 @@ function relTime(iso: string): string {
   return `hace ${meses} ${meses === 1 ? 'mes' : 'meses'}`
 }
 
-function CredencialCiec({ ciecOk, historial }: { ciecOk: boolean; historial: ExpedienteCliente['ciecHistorial'] }) {
+function CredencialCiec({
+  ciecOk,
+  deactivated,
+  historial,
+}: {
+  ciecOk: boolean
+  deactivated: boolean
+  historial: ExpedienteCliente['ciecHistorial']
+}) {
   const [open, setOpen] = useState(false)
   const ultima = historial[0]
   return (
@@ -935,8 +1067,8 @@ function CredencialCiec({ ciecOk, historial }: { ciecOk: boolean; historial: Exp
         <div
           className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
           style={{
-            background: ciecOk ? 'var(--brand-100)' : 'var(--amber-soft)',
-            color: ciecOk ? 'var(--brand-700)' : 'var(--violet-ink)',
+            background: deactivated ? 'var(--ink-50)' : ciecOk ? 'var(--brand-100)' : 'var(--amber-soft)',
+            color: deactivated ? 'var(--ink-500)' : ciecOk ? 'var(--brand-700)' : 'var(--violet-ink)',
           }}
         >
           <KeyRound size={16} />
@@ -944,10 +1076,18 @@ function CredencialCiec({ ciecOk, historial }: { ciecOk: boolean; historial: Exp
         <div className="min-w-0 flex-1">
           <div className="text-[13.5px] font-extrabold" style={{ color: 'var(--ink-900)' }}>CIEC SAT</div>
           <div className="text-[12px]" style={{ color: 'var(--ink-500)' }}>
-            {ultima ? `Última validación ${relTime(ultima.fecha)} · ${ultima.fuente}` : 'Sin validaciones registradas'}
+            {deactivated
+              ? 'La baja en Contabilízate borró la CIEC y su histórico de validaciones.'
+              : ultima
+                ? `Última validación ${relTime(ultima.fecha)} · ${ultima.fuente}`
+                : 'Sin validaciones registradas'}
           </div>
         </div>
-        <Badge kind={ciecOk ? 'brand' : 'amber'}>{ciecOk ? 'Activa' : 'Revisar'}</Badge>
+        {deactivated ? (
+          <Badge kind="default">Borrada por la baja</Badge>
+        ) : (
+          <Badge kind={ciecOk ? 'brand' : 'amber'}>{ciecOk ? 'Activa' : 'Revisar'}</Badge>
+        )}
         {historial.length > 0 && (
           <button
             type="button"
