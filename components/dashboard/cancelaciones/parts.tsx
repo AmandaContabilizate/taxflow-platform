@@ -25,20 +25,35 @@ export function declarationPeriodLabel(
   return (complementNumber ?? 0) > 0 ? `${base} · Complementaria ${complementNumber}` : base
 }
 
-/** Chip del estatus de cuenta del contribuyente (`Catalogs.AccountStatus`). */
+const BAJA_TOOLTIP =
+  'Baja en Contabilízate (ARCO). No es el estatus del SAT: el RFC y sus regímenes no cambian. ' +
+  'Se borraron la CIEC, la e.firma y los datos bancarios.'
+
+/**
+ * Chip del estatus de cuenta del contribuyente (`Catalogs.AccountStatus`). La baja es en Contabilízate,
+ * no ante el SAT: "Baja Contabilízate · 18 dic 2026 · por el cliente". `by` solo llega en el expediente.
+ */
 export function AccountStatusChip({
   accountStatusId,
   deactivatedAt,
+  by,
   hideActive = false,
 }: {
   accountStatusId: number | null | undefined
   deactivatedAt?: string | null
-  /** En listados generales (Clientes, Contribuyentes) solo se marca al cancelado. */
+  /** Quién la dio ("por el cliente", "por Fulano"); se omite si no se sabe. */
+  by?: string | null
+  /** En listados generales (Clientes, Contribuyentes) solo se marca al dado de baja. */
   hideActive?: boolean
 }) {
-  if (accountStatusId === ACCOUNT_STATUS.DEACTIVATED_HARD) return <Badge kind="danger">Baja definitiva</Badge>
-  if (accountStatusId === ACCOUNT_STATUS.DEACTIVATED_SOFT) {
-    return <Badge kind="danger">Cancelado{deactivatedAt ? ` el ${fmtDate(deactivatedAt)}` : ''}</Badge>
+  if (isDeactivated(accountStatusId)) {
+    const label = accountStatusId === ACCOUNT_STATUS.DEACTIVATED_HARD ? 'Baja definitiva Contabilízate' : 'Baja Contabilízate'
+    const text = [label, deactivatedAt ? fmtDate(deactivatedAt) : null, by || null].filter(Boolean).join(' · ')
+    return (
+      <span title={BAJA_TOOLTIP} className="inline-flex">
+        <Badge kind="danger">{text}</Badge>
+      </span>
+    )
   }
   if (hideActive) return null
   return <Badge kind="brand">Activo</Badge>
