@@ -6,7 +6,6 @@ import { PROTECTED_ROUTES } from '@/lib/routes'
 import { createTaxpayerByCiec } from '@/features/taxpayers/actions/createTaxpayerByCiec.action'
 import { createTaxpayerByEfirma } from '@/features/taxpayers/actions/createTaxpayerByEfirma.action'
 import { createTaxpayerWithoutSat } from '@/features/taxpayers/actions/createTaxpayerWithoutSat.action'
-import { useRfcStore } from '@/features/taxpayers/stores/rfcStore'
 
 interface Props {
   existingRfc?: string
@@ -17,7 +16,8 @@ type AuthMethod = 'ciec' | 'fiel'
 
 export default function SatCredentialsForm({ existingRfc, onComplete }: Props) {
   const router = useRouter()
-  const { refresh: refreshRfcs, setSelectedRfc } = useRfcStore()
+  // OJO: este formulario vive en /onboarding, FUERA de <RfcProvider>: no usar useRfcStore aquí (truena el SSR con
+  // 500). El dashboard monta su propio RfcProvider y carga la lista de RFCs al llegar.
 
   // CIEC y e.Firma son dos formas de llenar el MISMO formulario — cambiar de
   // método nunca debe avanzar/retroceder de pantalla.
@@ -63,8 +63,6 @@ export default function SatCredentialsForm({ existingRfc, onComplete }: Props) {
         )
         return
       }
-      await refreshRfcs()
-      setSelectedRfc(rfcClean)
       router.push(`${PROTECTED_ROUTES.DASHBOARD}?s=tramites`)
     } catch (err) {
       setRfcOnlyError(err instanceof Error ? err.message : 'No pudimos registrar tu RFC')
