@@ -53,6 +53,7 @@ export async function saveProducto(input: SaveProductoInput): Promise<Result<Pro
       billingUnit: input.billingUnit ?? null,
       logoUrl: input.logoUrl ?? null,
       confirmMultiRegimeCoverage: input.confirmMultiRegimeCoverage ?? false,
+      sellableWithoutSatAccess: input.sellableWithoutSatAccess ?? false,
     };
     const data = input.id !== undefined
       ? await fetchPut<Producto>(API_ROUTES.PRODUCTOS.UPDATE(input.id), body, API)

@@ -1,12 +1,14 @@
 'use client'
 
-import { useState, type ReactNode, type ComponentType } from 'react'
+import { useEffect, useState, type ReactNode, type ComponentType } from 'react'
 import { VideoSlot } from '@/components/dashboard/ui'
 import { useRouter } from 'next/navigation'
-import { AlertCircle, ArrowRight, ChevronRight, Eye, FileDown, Lightbulb, Lock, PlayCircle } from 'lucide-react'
+import { AlertCircle, ArrowRight, ChevronDown, ChevronRight, Eye, FileDown, Lightbulb, Lock, PlayCircle } from 'lucide-react'
 import { createTaxpayerByCiec } from '@/features/taxpayers/actions/createTaxpayerByCiec.action'
 import { createTaxpayerByEfirma } from '@/features/taxpayers/actions/createTaxpayerByEfirma.action'
+import { createTaxpayerWithoutSat } from '@/features/taxpayers/actions/createTaxpayerWithoutSat.action'
 import { useRfcStore } from '@/features/taxpayers/stores/rfcStore'
+import { isSatConnected } from '@/components/dashboard/sat-connection.utils'
 import type { GoFn } from '@/components/dashboard/types'
 
 // ── Shared primitives (mirrored from dashboard) ──────────────────────────────
@@ -72,9 +74,13 @@ export default function SatConnectScreen({
   rfc: initialRfc,
 }: SatConnectScreenProps = {}) {
   const router = useRouter()
-  const { refresh: refreshRfcs, setSelectedRfc } = useRfcStore()
+  const { refresh: refreshRfcs, setSelectedRfc, selectedRfcInfo } = useRfcStore()
+  // RFC ya registrado pero sin acceso al SAT (solo RFC, p. ej. para un trámite): se precarga y la pantalla
+  // pide conectar SU SAT; create-by-ciec reutiliza ese contribuyente.
+  const existingWithoutAccess =
+    selectedRfcInfo && !isSatConnected(selectedRfcInfo) ? selectedRfcInfo.rfc : null
   const [authMethod, setAuthMethod] = useState<'ciec' | 'fiel'>('ciec')
-  const [rfc, setRfc] = useState(initialRfc ?? '')
+  const [rfc, setRfc] = useState(initialRfc ?? existingWithoutAccess ?? '')
   const [ciec, setCiec] = useState('')
   const [showCiec, setShowCiec] = useState(false)
   const [cerFile, setCerFile] = useState<File | null>(null)
@@ -83,6 +89,44 @@ export default function SatConnectScreen({
   const [showFielPwd, setShowFielPwd] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [showRfcOnly, setShowRfcOnly] = useState(false)
+  const [registeringRfcOnly, setRegisteringRfcOnly] = useState(false)
+  // El store de RFCs carga después del primer render: el useState de arriba ya no lo ve, así que se precarga aquí
+  // en cuanto llega (sin pisar lo que el usuario haya escrito).
+  useEffect(() => {
+    if (existingWithoutAccess) setRfc(prev => prev || existingWithoutAccess)
+  }, [existingWithoutAccess])
+  // Registrar solo el RFC lleva a Trámites: sin `go` (modal de Cuenta) no se ofrece. Tampoco si el RFC ya existe.
+  const canRegisterRfcOnly = Boolean(go) && !existingWithoutAccess
+
+  async function handleRegisterRfcOnly() {
+    const rfcClean = rfc.trim().toUpperCase()
+    if (rfcClean.length < 12 || rfcClean.length > 13) {
+      setError('Tu RFC debe tener entre 12 y 13 letras y números')
+      return
+    }
+    setRegisteringRfcOnly(true)
+    setError(null)
+    try {
+      const res = await createTaxpayerWithoutSat(rfcClean)
+      if (!res.success) {
+        setError(
+          res.error.errorCode === 'ALREADY_EXISTS'
+            ? 'Este RFC ya está registrado en otra cuenta. Escríbenos para ayudarte.'
+            : res.error.message || 'No pudimos registrar tu RFC. Revisa que esté bien escrito e inténtalo otra vez.',
+        )
+        return
+      }
+      await refreshRfcs()
+      setSelectedRfc(rfcClean)
+      router.refresh()
+      go?.('tramites')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No pudimos registrar tu RFC')
+    } finally {
+      setRegisteringRfcOnly(false)
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -140,8 +184,14 @@ export default function SatConnectScreen({
 
       <Card>
         <div className="p-6 lg:p-7">
-          <div className="text-[22px] font-extrabold tracking-tight" style={DISPLAY}>Conecta tu SAT</div>
-          <div className="text-[13.5px] mt-1.5" style={{ color: 'var(--ink-500)' }}>Con tu RFC y la contraseña que usas para entrar al portal del SAT.</div>
+          <div className="text-[22px] font-extrabold tracking-tight" style={DISPLAY}>
+            {existingWithoutAccess ? `Conecta el SAT de ${existingWithoutAccess}` : 'Conecta tu SAT'}
+          </div>
+          <div className="text-[13.5px] mt-1.5" style={{ color: 'var(--ink-500)' }}>
+            {existingWithoutAccess
+              ? 'Con la contraseña que usas para entrar al portal del SAT, para correr tu diagnóstico completo.'
+              : 'Con tu RFC y la contraseña que usas para entrar al portal del SAT.'}
+          </div>
 
           {error && (
             <div className="rounded-2xl p-3.5 mt-4 text-[13px] font-semibold flex items-start gap-2.5" style={{ background: 'var(--danger-soft)', color: '#8B1E1E' }}>
@@ -249,10 +299,37 @@ export default function SatConnectScreen({
               </>
             )}
 
-            <Btn type="submit" kind="brand" size="lg" block disabled={loading}>
+            <Btn type="submit" kind="brand" size="lg" block disabled={loading || registeringRfcOnly}>
               {loading ? 'Conectando…' : <><span>Conectar con el SAT</span> <ArrowRight size={18} /></>}
             </Btn>
           </form>
+
+          {canRegisterRfcOnly && (
+            <div className="mt-5 pt-5" style={{ borderTop: '1px solid var(--border)' }}>
+              <button
+                type="button"
+                onClick={() => setShowRfcOnly(v => !v)}
+                aria-expanded={showRfcOnly}
+                className="inline-flex items-center gap-1.5 text-[13.5px] font-bold underline"
+                style={{ color: 'var(--ink-700)' }}
+              >
+                ¿No tienes tu contraseña del SAT?
+                <ChevronDown size={16} className={`transition-transform ${showRfcOnly ? 'rotate-180' : ''}`} />
+              </button>
+              {showRfcOnly && (
+                <div className="mt-3 flex flex-col gap-3">
+                  <p className="text-[13px] leading-relaxed" style={{ color: 'var(--ink-500)' }}>
+                    Registra solo tu RFC para contratar una <strong>cita en el SAT</strong>, un <strong>cambio de
+                    domicilio</strong> o tus <strong>sellos digitales</strong>. Para todo lo demás (planes, declaraciones
+                    y tu diagnóstico) tendrás que conectar tu SAT.
+                  </p>
+                  <Btn kind="ghost" block onClick={handleRegisterRfcOnly} disabled={loading || registeringRfcOnly}>
+                    {registeringRfcOnly ? 'Registrando…' : 'Registrar solo mi RFC'}
+                  </Btn>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </Card>
 

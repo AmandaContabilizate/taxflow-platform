@@ -50,7 +50,7 @@ const ESTATUS: { id: EstatusRegistro; label: string; hint: string }[] = [
   { id: 'UserCreated', label: 'Usuario creado', hint: 'Aún no verifica su correo' },
   { id: 'EmailVerified', label: 'Correo verificado', hint: 'Verificó el correo, faltan sus datos' },
   { id: 'BasicInfoCompleted', label: 'Usuario completo', hint: 'Registro completo' },
-  { id: 'RfcRegistered', label: 'RFC registrado', hint: 'Tiene al menos un RFC dado de alta' },
+  { id: 'RfcRegistered', label: 'RFC con acceso SAT', hint: 'Tiene al menos un RFC con CIEC o e.firma (un RFC registrado solo para un trámite no cuenta)' },
 ]
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
