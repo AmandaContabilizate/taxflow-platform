@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode, type ComponentType } from 'react'
+import { useEffect, useState, type ReactNode, type ComponentType } from 'react'
 import { VideoSlot } from '@/components/dashboard/ui'
 import { useRouter } from 'next/navigation'
 import { AlertCircle, ArrowRight, ChevronDown, ChevronRight, Eye, FileDown, Lightbulb, Lock, PlayCircle } from 'lucide-react'
@@ -91,6 +91,11 @@ export default function SatConnectScreen({
   const [error, setError] = useState<string | null>(null)
   const [showRfcOnly, setShowRfcOnly] = useState(false)
   const [registeringRfcOnly, setRegisteringRfcOnly] = useState(false)
+  // El store de RFCs carga después del primer render: el useState de arriba ya no lo ve, así que se precarga aquí
+  // en cuanto llega (sin pisar lo que el usuario haya escrito).
+  useEffect(() => {
+    if (existingWithoutAccess) setRfc(prev => prev || existingWithoutAccess)
+  }, [existingWithoutAccess])
   // Registrar solo el RFC lleva a Trámites: sin `go` (modal de Cuenta) no se ofrece. Tampoco si el RFC ya existe.
   const canRegisterRfcOnly = Boolean(go) && !existingWithoutAccess
 
