@@ -382,6 +382,11 @@ export function DeclarationDetail({ declaration: d, onBack, currentUser }: Props
   const closeReopen = useCallback(() => setReopenOpen(false), [])
 
   const cancelled = general != null && CANCELLED_STATUSES.has(general.statusId)
+  // SAC (solo consulta) no tiene más acciones que esta: reenviar al cliente las que rechazó.
+  // El back aplica la misma regla (resend-to-client con ConsultaDeclaraciones solo acepta estatus 10).
+  const canResend = soloConsulta
+    ? general?.statusId === DECLARATION_STATUS.CLIENT_REJECTED
+    : !cancelled
   const canReopen = general != null && !cancelled && REOPENABLE_STATUSES.has(general.statusId)
   const reopenFromSubmitted = general?.statusId === DECLARATION_STATUS.SUBMITTED
 
@@ -639,10 +644,10 @@ export function DeclarationDetail({ declaration: d, onBack, currentUser }: Props
               onClick={() => setReopenOpen(true)}
             />
           )}
-          {!soloConsulta && !cancelled && (
+          {canResend && (
             <HeaderBtn
               icon={<Send size={15} />}
-              label="Enviar Predeclaración"
+              label={soloConsulta ? 'Reenviar al cliente' : 'Enviar Predeclaración'}
               kind="info"
               disabled={!resendEnabled}
               title={
