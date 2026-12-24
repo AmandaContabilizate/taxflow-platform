@@ -216,7 +216,7 @@ export function PanelComercialScreen({
         <Kpi
           label="Leads activos"
           value={String(data.leadsActivos)}
-          hint="Usuarios sin RFC registrado"
+          hint="Usuarios sin acceso SAT"
           Icon={Users}
           delay={0}
         />
@@ -329,7 +329,7 @@ export function PanelComercialScreen({
 
             {data.clientes.length === 0 ? (
               <div className="px-5 pb-8 pt-4 text-center text-[13px]" style={{ color: 'var(--ink-500)' }}>
-                Aún no tienes clientes con RFC registrado.
+                Aún no tienes clientes con acceso SAT.
               </div>
             ) : (
               <div className="pb-2">

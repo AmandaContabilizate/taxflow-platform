@@ -7,8 +7,10 @@ interface Props {
   /**
    * 'efirma': CIEC inválida pero entra por e.firma. 'unverified': CIEC (0) validándose, D1.
    * 'constancia': entra a comprar con la constancia que subió; su CIEC sigue sin confirmar.
+   * 'sin-acceso': RFC registrado sin acceso al SAT (nunca capturó CIEC); en Trámites solo compra lo que se
+   * vende sin acceso. 'invalid': igual, pero con su CIEC rechazada por el SAT.
    */
-  variant?: 'efirma' | 'unverified' | 'constancia'
+  variant?: 'efirma' | 'unverified' | 'constancia' | 'sin-acceso' | 'invalid'
 }
 
 const COPY: Record<NonNullable<Props['variant']>, { text: ReactNode; cta?: string }> = {
@@ -37,6 +39,24 @@ const COPY: Record<NonNullable<Props['variant']>, { text: ReactNode; cta?: strin
         coincide, te avisamos.
       </>
     ),
+  },
+  'sin-acceso': {
+    text: (
+      <>
+        <strong>Tu RFC todavía no está conectado al SAT.</strong> Por ahora puedes contratar los trámites que no lo
+        necesitan. Para el resto, y para correr tu diagnóstico completo,
+      </>
+    ),
+    cta: 'conecta tu SAT',
+  },
+  invalid: {
+    text: (
+      <>
+        <strong>El SAT rechazó tu contraseña CIEC.</strong> Por ahora puedes contratar los trámites que no la
+        necesitan. Para el resto, y para correr tu diagnóstico completo,
+      </>
+    ),
+    cta: 'actualiza tu CIEC',
   },
 }
 

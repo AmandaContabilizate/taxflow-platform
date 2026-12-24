@@ -51,13 +51,6 @@ export default function PagoExitosoPage() {
           >
             Ir a mi dashboard
           </a>
-          <a
-            href="/planes"
-            className="flex items-center justify-center w-full py-3 rounded-2xl font-semibold text-sm"
-            style={{ color: 'var(--muted-foreground)' }}
-          >
-            Ver mis planes
-          </a>
         </div>
       </div>
     </div>

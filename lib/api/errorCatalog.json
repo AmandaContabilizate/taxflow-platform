@@ -458,5 +458,9 @@
   "NO_VALID_CREDENTIAL": {
     "es": "El contribuyente no tiene CIEC válida ni e.firma vigente; sin ellas no se puede pedir la descarga al SAT.",
     "en": "The taxpayer has no valid CIEC or active e.firma."
+  },
+  "PLAN_REQUIRES_MULTIPLE_REGIMES": {
+    "es": "El plan Multirégimen es para quien tiene 2 o más regímenes que declaran cada mes. Elige el plan de tu régimen.",
+    "en": "The Multi-regime plan requires 2 or more regimes that file every month. Choose the plan for your regime."
   }
 }
