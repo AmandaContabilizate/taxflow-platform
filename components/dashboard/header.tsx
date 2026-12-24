@@ -1,11 +1,13 @@
 'use client'
 
-import { UserPlus, Loader2, Check, TrendingUp } from 'lucide-react'
+import { UserPlus, Loader2, Check, TrendingUp, AlertCircle } from 'lucide-react'
 import { satSyncLabel } from './fiscal-score.utils'
 import { RFCSelector } from './rfc-selector'
 import { NotificationBell } from '@/components/notifications/NotificationBell'
 import { HelpButton } from './tutorial/HelpButton'
 import { useFiscalScore } from '@/features/declarations/hooks/useFiscalScore'
+import { useRfcStore } from '@/features/taxpayers/stores/rfcStore'
+import { getCiecBlockStatus, isSatConnected } from './sat-connection.utils'
 import type { GoFn } from './types'
 
 interface DashboardHeaderProps {
@@ -14,13 +16,29 @@ interface DashboardHeaderProps {
 
 export function DashboardHeader({ go }: DashboardHeaderProps) {
   const { score, step } = useFiscalScore()
+  const { selectedRfcInfo } = useRfcStore()
+  // RFC registrado sin CIEC ni e.firma (p. ej. solo para un trámite): sin credencial nunca llega la constancia y
+  // `step` se queda en 'connecting' para siempre. No se está conectando: hace falta que conecte su SAT.
+  const sinAccesoSat =
+    Boolean(selectedRfcInfo) && !isSatConnected(selectedRfcInfo) && !getCiecBlockStatus(selectedRfcInfo)
 
   return (
     <div className="flex items-center justify-between gap-4 w-full">
       {/* Selector RFC */}
       <div className="flex items-center gap-3">
-        {/* Indicador de diagnóstico en proceso */}
-        {score?.isReconciling || step === 'connecting' || step === 'checking' ? (
+        {sinAccesoSat ? (
+          <button
+            type="button"
+            data-tour="diag-indicator"
+            onClick={() => go?.('estatus-sat')}
+            className="flex items-center gap-2 px-3 py-2 rounded-lg"
+            style={{ background: 'rgba(245,158,11,0.12)', color: 'var(--ink-700)' }}
+            title="Conecta tu SAT para correr tu diagnóstico completo"
+          >
+            <AlertCircle size={16} style={{ color: '#B45309' }} />
+            <span className="text-[12px] font-semibold whitespace-nowrap">Sin acceso al SAT · Conectar</span>
+          </button>
+        ) : score?.isReconciling || step === 'connecting' || step === 'checking' ? (
           <div data-tour="diag-indicator" className="flex items-center gap-2 px-3 py-2 rounded-lg" style={{ background: 'rgba(115,57,253, 0.1)', color: 'var(--violet-ink)' }}>
             <Loader2 size={16} className="animate-spin" />
             <span className="text-[12px] font-medium whitespace-nowrap">

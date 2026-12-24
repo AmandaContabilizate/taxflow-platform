@@ -2,7 +2,7 @@
 
 import { Elements } from '@stripe/react-stripe-js'
 import type { Stripe } from '@stripe/stripe-js'
-import { Check, CheckCircle2, Coins, Gift, Loader2, Minus, Plus, Stethoscope, TicketPercent } from 'lucide-react'
+import { Check, CheckCircle2, Coins, Gift, Loader2, Minus, Plus, Stethoscope, TicketPercent, Zap } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Dialog,
@@ -23,6 +23,7 @@ import {
   formatMXN,
   isAvailableForMode,
   isFreeAddon,
+  isSellableWithoutSatAccess,
   keepSelectableForMode,
   paymentIntentIdFromSecret,
   periodLabel,
@@ -68,6 +69,16 @@ interface PlanPickerModalProps {
   catalog: PlansCatalog
   /** Se llama cuando el pago se completó con éxito. */
   onPaid: () => void
+  /**
+   * RFC sin acceso al SAT: solo los trámites que se venden sin CIEC, e.firma ni constancia
+   * (`Plan.sellableWithoutSatAccess`), en pago único. Sin planes ni regularizaciones y sin consultar
+   * el diagnóstico (no puede correr sin acceso).
+   */
+  satFreeOnly?: boolean
+  /** Trámite que llega marcado al abrir (el "Solicitar" de la pantalla Trámites). */
+  initialProcedureId?: number | null
+  /** Solo con `satFreeOnly`: CTA del éxito para conectar el SAT y correr el diagnóstico completo. */
+  onConnectSat?: () => void
 }
 
 export function PlanPickerModal({
@@ -76,10 +87,15 @@ export function PlanPickerModal({
   rfc,
   catalog,
   onPaid,
+  satFreeOnly = false,
+  initialProcedureId = null,
+  onConnectSat,
 }: PlanPickerModalProps) {
   const [stripePromise, setStripePromise] = useState<Promise<Stripe | null> | null>(null)
   const [step, setStep] = useState<Step>('cart')
-  const [paymentMode, setPaymentMode] = useState<PaymentMode>(0)
+  // Sin acceso SAT solo hay trámites, que se venden en pago único: arranca ahí para no borrar el
+  // trámite precargado al pasar de suscripción a pago único.
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>(satFreeOnly ? 1 : 0)
   const [selectedPlanId, setSelectedPlanId] = useState<number | null>(null)
   const [qty, setQty] = useState<Record<number, number>>({})
   // Regularizaciones seleccionadas, por declarationId.
@@ -112,8 +128,9 @@ export function PlanPickerModal({
 
   // Candado por diagnóstico: hasta que termine, el robot no ha detectado qué hay que
   // regularizar, así que solo se venden trámites (pago único). Mientras carga o si falla, puesto.
-  const diagnostico = useDiagnosticoEstado(rfc, open)
-  const locked = !diagnostico.terminado
+  // Sin acceso SAT no hay diagnóstico que esperar: candado fijo y sin consultarlo.
+  const diagnostico = useDiagnosticoEstado(rfc, open && !satFreeOnly)
+  const locked = satFreeOnly || !diagnostico.terminado
   const planList = locked ? EMPTY_PLANS : catalog.futurePlans
   // Los tramites no se venden dentro de una suscripcion: son cargos de una sola vez y
   // cobrarlos de forma recurrente le renovaria al cliente un tramite que ya se hizo.
@@ -121,8 +138,13 @@ export function PlanPickerModal({
   // VA MEMOIZADO A FUERZA: es dependencia del efecto de abajo, y un `[]` literal
   // nuevo en cada render lo disparaba en bucle hasta tumbar la pestaña.
   const procedures = useMemo(
-    () => (paymentMode === 0 ? EMPTY_PROCEDURES : catalog.additionalProcedures),
-    [paymentMode, catalog.additionalProcedures],
+    () =>
+      paymentMode === 0
+        ? EMPTY_PROCEDURES
+        : satFreeOnly
+          ? catalog.additionalProcedures.filter(isSellableWithoutSatAccess)
+          : catalog.additionalProcedures,
+    [paymentMode, satFreeOnly, catalog.additionalProcedures],
   )
   const regularizations = locked ? EMPTY_REGULARIZATIONS : catalog.regularizations
   const complements = locked ? EMPTY_COMPLEMENTS : catalog.complementRegularizations
@@ -152,9 +174,9 @@ export function PlanPickerModal({
   useEffect(() => {
     if (!open) return
     setStep('cart')
-    setPaymentMode(0)
+    setPaymentMode(satFreeOnly ? 1 : 0)
     setSelectedPlanId(null)
-    setQty({})
+    setQty(initialProcedureId != null ? { [initialProcedureId]: 1 } : {})
     setSelectedDecls(new Set())
     setSelectedComplements(new Set())
     setDiscountCode('')
@@ -202,7 +224,7 @@ export function PlanPickerModal({
       stale = true
       clearTimeout(timer)
     }
-  }, [open, rfc])
+  }, [open, rfc, satFreeOnly, initialProcedureId])
 
   // Al cambiar de modo, deseleccionar lo que ya no aplique.
   // Los dos updaters devuelven `prev` cuando el resultado es igual: si construyen
@@ -464,7 +486,15 @@ export function PlanPickerModal({
         <DialogHeader className="text-left">
           <div className="flex items-center gap-4">
             <DialogTitle style={{ ...DISPLAY, color: 'var(--ink-900)' }}>
-              {step === 'success' ? '¡Listo!' : step === 'paying' ? 'Completa tu pago' : step === 'setup' ? 'Guarda tu tarjeta' : 'Arma tu plan'}
+              {step === 'success'
+                ? '¡Listo!'
+                : step === 'paying'
+                  ? 'Completa tu pago'
+                  : step === 'setup'
+                    ? 'Guarda tu tarjeta'
+                    : satFreeOnly
+                      ? 'Contrata tu trámite'
+                      : 'Arma tu plan'}
             </DialogTitle>
             {step === 'paying' && (
               <div
@@ -489,7 +519,9 @@ export function PlanPickerModal({
                 ? 'Ingresa los datos de tu tarjeta de forma segura.'
                 : step === 'setup'
                   ? 'Tu plan ya está activo. Falta la tarjeta para la renovación.'
-                  : 'Elige tu plan y los trámites que necesites.'}
+                  : satFreeOnly
+                    ? 'Elige el trámite que necesitas.'
+                    : 'Elige tu plan y los trámites que necesites.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -513,7 +545,11 @@ export function PlanPickerModal({
 
         {step === 'cart' && (
           <>
-            {locked && <DiagnosticoLockNotice loading={diagnostico.loading} estado={diagnostico.estado} />}
+            {satFreeOnly ? (
+              <SatFreeNotice />
+            ) : (
+              locked && <DiagnosticoLockNotice loading={diagnostico.loading} estado={diagnostico.estado} />
+            )}
 
             {/* Modo de pago — fijo arriba */}
             {!locked && (
@@ -966,8 +1002,32 @@ export function PlanPickerModal({
               <CheckCircle2 size={34} />
             </div>
             <div className="text-[15px]" style={{ color: 'var(--ink-700)' }}>
-              Tu plan quedó activo. Puede tardar unos segundos en reflejarse.
+              {satFreeOnly
+                ? 'Tu trámite quedó contratado. Te contactaremos para ayudarte con él.'
+                : 'Tu plan quedó activo. Puede tardar unos segundos en reflejarse.'}
             </div>
+            {satFreeOnly && onConnectSat && (
+              <div
+                className="w-full rounded-2xl p-4 flex flex-col gap-3 text-left text-[13px] leading-snug"
+                style={{ background: 'var(--muted)', color: 'var(--ink-700)' }}
+              >
+                <span>
+                  <strong>¿Ya tienes tu contraseña del SAT?</strong> Conéctala para correr tu diagnóstico completo y
+                  ver qué más necesitas.
+                </span>
+                <Btn
+                  kind="ghost"
+                  size="sm"
+                  onClick={() => {
+                    onPaid()
+                    onOpenChange(false)
+                    onConnectSat()
+                  }}
+                >
+                  <Zap size={15} /> Conecta tu SAT para tu diagnóstico completo
+                </Btn>
+              </div>
+            )}
             {cardPending && (
               <div
                 className="text-[12.5px] font-semibold px-3 py-2 rounded-xl text-left"
@@ -991,6 +1051,25 @@ export function PlanPickerModal({
         )}
       </DialogContent>
     </Dialog>
+  )
+}
+
+/**
+ * Modo sin acceso SAT: dice por qué solo aparecen algunos trámites, para que el cliente no piense que
+ * faltan productos y sepa qué desbloquea conectar su SAT.
+ */
+function SatFreeNotice() {
+  return (
+    <div
+      className="rounded-2xl p-4 flex items-start gap-3 text-[13px] leading-snug flex-shrink-0"
+      style={{ background: 'var(--muted)', color: 'var(--ink-700)' }}
+    >
+      <Zap size={16} className="mt-0.5 shrink-0" style={{ color: 'var(--ink-500)' }} />
+      <span>
+        Sin conectar tu SAT puedes contratar estos trámites. Para los planes, las regularizaciones y el resto de los
+        trámites, conecta tu SAT: así también corremos tu diagnóstico completo.
+      </span>
+    </div>
   )
 }
 

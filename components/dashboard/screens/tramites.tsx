@@ -4,17 +4,22 @@ import { Calendar, FileText, Key, Loader2, MapPin, RefreshCcw, Stamp } from 'luc
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getAdditionalProcedures } from '@/features/account/actions/getAdditionalProcedures.action'
+import { getPlans } from '@/features/account/actions/getPlans.action'
 import {
   EMPTY_ADDITIONAL_PROCEDURES,
+  EMPTY_PLANS_CATALOG,
   formatMXN,
+  isSellableWithoutSatAccess,
   resolvePlanFeatures,
   type AdditionalProceduresCatalog,
   type Plan,
+  type PlansCatalog,
 } from '@/features/account/types'
 import { getMyServices } from '@/features/servicios/actions/misServicios.action'
 import { MY_SERVICE_STATUS, type MyServices } from '@/features/servicios/types'
 import { useHasRfc, useRfcStore } from '@/features/taxpayers/stores/rfcStore'
 import { DISPLAY, MONO } from '../constants'
+import { PlanPickerModal } from '../plan/plan-picker-modal'
 import { ProviderLogo } from '../productos/provider-logo'
 import type { GoFn } from '../types'
 import { Btn, Card, CiecWarningBanner, Divider, HelpBox } from '../ui'
@@ -70,6 +75,25 @@ export function TramitesScreen({ onContratar, go }: TramitesScreenProps) {
   const [error, setError] = useState<string | null>(null)
   // Servicios adicionales (Timbrame, Venvers, Doc2Sign): los que ya tiene, los pague él o su empresa.
   const [services, setServices] = useState<MyServices | null>(null)
+  // RFC sin acceso al SAT: carrito propio con solo los trámites que se venden sin acceso (no pasa por Mi plan,
+  // que sigue pidiendo conexión o constancia). Catálogo del RFC: el back filtra por elegibilidad.
+  const [satFreeCatalog, setSatFreeCatalog] = useState<PlansCatalog>(EMPTY_PLANS_CATALOG)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerProcedureId, setPickerProcedureId] = useState<number | null>(null)
+  const rfc = selectedRfcInfo?.rfc ?? null
+  const purchasable = canPurchase(selectedRfcInfo)
+
+  useEffect(() => {
+    if (!rfc || purchasable) return
+    let cancelled = false
+    void (async () => {
+      const res = await getPlans(rfc)
+      if (!cancelled && res.success) setSatFreeCatalog(res.value)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [rfc, purchasable])
 
   useEffect(() => {
     let cancelled = false
@@ -90,15 +114,46 @@ export function TramitesScreen({ onContratar, go }: TramitesScreenProps) {
   if (!hasRfc) return <NeedsSatConnect go={go} feature="ver trámites adicionales" />
   // D1: trámites también es compra, bloquea en estado 0 (sin verificar)… salvo con constancia
   // registrada (spec-venta-con-constancia-subida.md). Tras la espera, el bloqueo ofrece subirla.
+  // Excepción: los trámites que se venden sin acceso al SAT (cita, domicilio, sellos) se ofrecen aunque
+  // el RFC no tenga acceso; el resto queda deshabilitado y el aviso de conectar el SAT no se cierra.
   const ciecBlock = getPurchaseBlockStatus(selectedRfcInfo)
-  if (!canPurchase(selectedRfcInfo) && !ciecBlock) return <NeedsSatConnect go={go} feature="ver trámites adicionales" />
-  if (ciecBlock) return <CiecBlockedScreen go={go} state={ciecBlock} allowCsfUpload />
-
   const { satProcedures, extraDeclarations } = catalog
+  const hasSatFreeProducts = satProcedures.some(isSellableWithoutSatAccess)
+  if (!purchasable) {
+    // Hasta tener el catálogo no se sabe si hay trámites sin acceso que ofrecer.
+    if (loading) {
+      return (
+        <div className="flex items-center gap-2 text-[14px] py-6" style={{ color: 'var(--ink-500)' }}>
+          <Loader2 size={18} className="animate-spin" /> Cargando trámites disponibles…
+        </div>
+      )
+    }
+    if (!hasSatFreeProducts) {
+      if (!ciecBlock) return <NeedsSatConnect go={go} feature="ver trámites adicionales" />
+      return <CiecBlockedScreen go={go} state={ciecBlock} allowCsfUpload />
+    }
+  }
+  const satFreeMode = !purchasable
+  const canBuy = (plan: Plan) => !satFreeMode || isSellableWithoutSatAccess(plan)
+  const handleSolicitar = (plan: Plan) => {
+    if (!satFreeMode) {
+      onContratar()
+      return
+    }
+    setPickerProcedureId(plan.id)
+    setPickerOpen(true)
+  }
+
   const isEmpty = !loading && satProcedures.length === 0 && extraDeclarations.length === 0
 
   return (
     <div className="flex flex-col gap-6">
+      {satFreeMode && (
+        <CiecWarningBanner
+          go={go}
+          variant={ciecBlock === 'invalid' ? 'invalid' : ciecBlock === 'unverified' ? 'unverified' : 'sin-acceso'}
+        />
+      )}
       {hasUnverifiedTaxCertificate(selectedRfcInfo) && !isSatConnected(selectedRfcInfo) && (
         <CiecWarningBanner go={go} variant="constancia" />
       )}
@@ -214,9 +269,15 @@ export function TramitesScreen({ onContratar, go }: TramitesScreenProps) {
                         {plan.currency}
                       </span>
                     </span>
-                    <Btn size="sm" kind="ghost" onClick={onContratar}>
-                      Solicitar
-                    </Btn>
+                    {canBuy(plan) ? (
+                      <Btn size="sm" kind="ghost" onClick={() => handleSolicitar(plan)}>
+                        Solicitar
+                      </Btn>
+                    ) : (
+                      <Btn size="sm" kind="ghost" disabled>
+                        Requiere conectar tu SAT
+                      </Btn>
+                    )}
                   </div>
                 </div>
               )
@@ -258,9 +319,15 @@ export function TramitesScreen({ onContratar, go }: TramitesScreenProps) {
                       <span className="text-[14.5px] font-extrabold mr-1" style={MONO}>
                         {formatMXN(plan.price)}
                       </span>
-                      <Btn size="sm" kind="ghost" onClick={onContratar}>
-                        Contratar
-                      </Btn>
+                      {canBuy(plan) ? (
+                        <Btn size="sm" kind="ghost" onClick={() => handleSolicitar(plan)}>
+                          Contratar
+                        </Btn>
+                      ) : (
+                        <Btn size="sm" kind="ghost" disabled>
+                          Requiere conectar tu SAT
+                        </Btn>
+                      )}
                     </div>
                     {i < arr.length - 1 && <Divider />}
                   </div>
@@ -274,10 +341,32 @@ export function TramitesScreen({ onContratar, go }: TramitesScreenProps) {
       {!loading && !isEmpty && (
         <div className="rounded-3xl p-5" style={{ background: 'var(--card-muted)', border: '1px solid var(--border)' }}>
           <div className="text-[13px] leading-relaxed" style={{ color: 'var(--ink-500)' }}>
-            Todos los precios incluyen IVA. Ningún trámite de esta lista está incluido en tu plan; se contrata aparte
-            desde <strong>Mi plan</strong>.
+            {satFreeMode ? (
+              <>
+                Todos los precios incluyen IVA. Los trámites habilitados se contratan desde aquí; para los demás,
+                conecta tu SAT.
+              </>
+            ) : (
+              <>
+                Todos los precios incluyen IVA. Ningún trámite de esta lista está incluido en tu plan; se contrata
+                aparte desde <strong>Mi plan</strong>.
+              </>
+            )}
           </div>
         </div>
+      )}
+
+      {satFreeMode && rfc && (
+        <PlanPickerModal
+          open={pickerOpen}
+          onOpenChange={setPickerOpen}
+          rfc={rfc}
+          catalog={satFreeCatalog}
+          onPaid={() => {}}
+          satFreeOnly
+          initialProcedureId={pickerProcedureId}
+          onConnectSat={() => go('estatus-sat')}
+        />
       )}
     </div>
   )

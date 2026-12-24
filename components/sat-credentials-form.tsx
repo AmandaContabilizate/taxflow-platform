@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { PROTECTED_ROUTES } from '@/lib/routes'
 import { createTaxpayerByCiec } from '@/features/taxpayers/actions/createTaxpayerByCiec.action'
 import { createTaxpayerByEfirma } from '@/features/taxpayers/actions/createTaxpayerByEfirma.action'
+import { createTaxpayerWithoutSat } from '@/features/taxpayers/actions/createTaxpayerWithoutSat.action'
 
 interface Props {
   existingRfc?: string
@@ -15,6 +16,8 @@ type AuthMethod = 'ciec' | 'fiel'
 
 export default function SatCredentialsForm({ existingRfc, onComplete }: Props) {
   const router = useRouter()
+  // OJO: este formulario vive en /onboarding, FUERA de <RfcProvider>: no usar useRfcStore aquí (truena el SSR con
+  // 500). El dashboard monta su propio RfcProvider y carga la lista de RFCs al llegar.
 
   // CIEC y e.Firma son dos formas de llenar el MISMO formulario — cambiar de
   // método nunca debe avanzar/retroceder de pantalla.
@@ -35,6 +38,38 @@ export default function SatCredentialsForm({ existingRfc, onComplete }: Props) {
   const [cerFile, setCerFile] = useState<File | null>(null)
   const [keyFile, setKeyFile] = useState<File | null>(null)
   const [fielPassword, setFielPassword] = useState('')
+
+  // Sin CIEC ni e.firma: registrar solo el RFC para comprar los trámites que se venden sin acceso al SAT
+  // (cita, domicilio, sellos). Lleva a Trámites; para todo lo demás el dashboard sigue pidiendo conectar el SAT.
+  const [showRfcOnly, setShowRfcOnly] = useState(false)
+  const [registeringRfcOnly, setRegisteringRfcOnly] = useState(false)
+  const [rfcOnlyError, setRfcOnlyError] = useState<string | null>(null)
+
+  async function handleRegisterRfcOnly() {
+    const rfcClean = rfc.trim().toUpperCase()
+    if (rfcClean.length < 12 || rfcClean.length > 13) {
+      setRfcOnlyError('Escribe arriba tu RFC (12 o 13 letras y números).')
+      return
+    }
+    setRegisteringRfcOnly(true)
+    setRfcOnlyError(null)
+    try {
+      const res = await createTaxpayerWithoutSat(rfcClean)
+      if (!res.success) {
+        setRfcOnlyError(
+          res.error.errorCode === 'ALREADY_EXISTS'
+            ? 'Este RFC ya está registrado en otra cuenta. Escríbenos para ayudarte.'
+            : res.error.message || 'No pudimos registrar tu RFC. Revisa que esté bien escrito e inténtalo otra vez.',
+        )
+        return
+      }
+      router.push(`${PROTECTED_ROUTES.DASHBOARD}?s=tramites`)
+    } catch (err) {
+      setRfcOnlyError(err instanceof Error ? err.message : 'No pudimos registrar tu RFC')
+    } finally {
+      setRegisteringRfcOnly(false)
+    }
+  }
 
   async function handleRfcCiec(e: React.FormEvent) {
     e.preventDefault()
@@ -365,6 +400,43 @@ export default function SatCredentialsForm({ existingRfc, onComplete }: Props) {
             : 'Continuar'}
         </button>
       </form>
+
+      {!existingRfc && (
+        <div className="mt-5 pt-5" style={{ borderTop: '1px solid var(--border)' }}>
+          <button
+            type="button"
+            onClick={() => setShowRfcOnly(v => !v)}
+            aria-expanded={showRfcOnly}
+            className="w-full text-center text-sm font-bold underline"
+            style={{ color: 'var(--ink-700)' }}
+          >
+            ¿No tienes tu contraseña del SAT?
+          </button>
+          {showRfcOnly && (
+            <div className="mt-3 flex flex-col gap-3">
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--muted-foreground)' }}>
+                Registra solo tu RFC para contratar una <strong>cita en el SAT</strong>, un <strong>cambio de
+                domicilio</strong> o tus <strong>sellos digitales</strong>. Para todo lo demás (planes, declaraciones y
+                tu diagnóstico) tendrás que conectar tu SAT.
+              </p>
+              {rfcOnlyError && (
+                <p className="text-xs font-semibold" style={{ color: 'var(--destructive, #DC2626)' }}>
+                  {rfcOnlyError}
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={handleRegisterRfcOnly}
+                disabled={loading || registeringRfcOnly}
+                className="w-full py-3 rounded-2xl font-bold text-sm transition-all active:scale-95 disabled:opacity-60"
+                style={{ background: 'var(--card)', color: 'var(--foreground)', border: '1px solid var(--border)' }}
+              >
+                {registeringRfcOnly ? 'Registrando…' : 'Registrar solo mi RFC'}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       <button
         type="button"
