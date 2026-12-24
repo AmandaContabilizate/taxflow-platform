@@ -43,6 +43,11 @@ export interface UserListItem {
   origen: string | null;
   /** Etiqueta del avance del alta, ya resuelta por el backend. */
   estatusRegistro: string | null;
+  /**
+   * Tiene un RFC con acceso SAT (CIEC capturada o e.firma vigente). Un RFC registrado solo para un trámite no
+   * cuenta. undefined = back anterior al campo (se cae a `contribuyentes > 0`).
+   */
+  conAccesoSat?: boolean;
 }
 
 /** Conteo de un bucket de estatus (chips de filtro de la pantalla de Usuarios). */

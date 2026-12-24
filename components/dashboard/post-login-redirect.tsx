@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { POST_LOGIN_COOKIE } from '@/features/auth/lib/postLoginCookie'
 import { useDiagnosticoPasos } from '@/features/diagnostico/hooks/useDiagnosticoPasos'
 import { useHasRfc, useRfcStore } from '@/features/taxpayers/stores/rfcStore'
+import { getCiecBlockStatus, isSatConnected } from './sat-connection.utils'
 import { useTutorial } from './tutorial/TutorialProvider'
 import type { GoFn } from './types'
 
@@ -23,10 +24,13 @@ function clearPostLoginCookie() {
  */
 export function PostLoginRedirect({ go }: { go: GoFn }) {
   const tutorial = useTutorial()
-  const { selectedRfc } = useRfcStore()
+  const { selectedRfc, selectedRfcInfo } = useRfcStore()
   const { hasRfc, loading: loadingRfc } = useHasRfc()
+  // RFC registrado sin acceso al SAT (solo RFC, p. ej. para un trámite) y sin CIEC en revisión: se trata
+  // igual que sin RFC. El home ya muestra "Conecta tu SAT"; forzar Diagnóstico no sirve (no puede correr).
+  const sinAccesoSat = Boolean(selectedRfcInfo) && !isSatConnected(selectedRfcInfo) && !getCiecBlockStatus(selectedRfcInfo)
   const [armed, setArmed] = useState(false)
-  const diag = useDiagnosticoPasos(selectedRfc, armed)
+  const diag = useDiagnosticoPasos(selectedRfc, armed && !sinAccesoSat)
 
   useEffect(() => {
     if (readPostLoginCookie()) setArmed(true)
@@ -38,15 +42,15 @@ export function PostLoginRedirect({ go }: { go: GoFn }) {
       clearPostLoginCookie()
       setArmed(false)
     }
-    // Sin RFC el dashboard ya guía la conexión con el SAT; nada que redirigir.
-    if (!hasRfc) return done()
+    // Sin RFC (o con un RFC sin acceso al SAT) el dashboard ya guía la conexión con el SAT; nada que redirigir.
+    if (!hasRfc || sinAccesoSat) return done()
     if (tutorial?.busy) return
     if (diag.loading || !selectedRfc) return
     if (diag.pasos && (diag.pasos.estado !== 'Terminado' || !diag.pasos.hasPurchase)) go('diagnostico')
     done()
     // `go` cambia en cada render del dashboard; no debe re-disparar la evaluación.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [armed, loadingRfc, hasRfc, tutorial?.busy, diag.loading, diag.pasos, selectedRfc])
+  }, [armed, loadingRfc, hasRfc, sinAccesoSat, tutorial?.busy, diag.loading, diag.pasos, selectedRfc])
 
   return null
 }

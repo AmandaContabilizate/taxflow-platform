@@ -40,6 +40,16 @@ export interface Plan {
    * null/undefined = el back no lo calculó.
    */
   targetRegimeIds?: number[] | null;
+  /**
+   * true = se vende sin acceso al SAT (sin CIEC, e.firma ni constancia): cita en el SAT, cambio de domicilio,
+   * sellos digitales. Con un RFC sin acceso, Trámites habilita solo estos. undefined = back sin la columna (no se vende).
+   */
+  sellableWithoutSatAccess?: boolean;
+}
+
+/** ¿Se puede comprar este producto sin acceso al SAT? (`Plan.sellableWithoutSatAccess`). */
+export function isSellableWithoutSatAccess(plan: Pick<Plan, "sellableWithoutSatAccess">): boolean {
+  return plan.sellableWithoutSatAccess === true;
 }
 
 /**

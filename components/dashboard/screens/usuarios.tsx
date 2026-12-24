@@ -457,12 +457,14 @@ function EstadoCell({ user }: { user: UserListItem }) {
 
 /**
  * Avance del alta con punto de color: gris creado · azul correo verificado ·
- * tinta usuario completo · verde RFC registrado. La etiqueta la resuelve el backend.
+ * tinta usuario completo · verde RFC con acceso SAT. La etiqueta la resuelve el backend.
  */
 function EstatusCell({ user }: { user: UserListItem }) {
   const label = user.estatusRegistro ?? `Paso ${user.registrationStatus}`
+  // Un RFC registrado solo para un trámite (sin CIEC ni e.firma) sigue en "Usuario completo".
+  const conAccesoSat = user.conAccesoSat ?? user.contribuyentes > 0
   const dot =
-    user.contribuyentes > 0
+    conAccesoSat
       ? 'var(--brand-500)'
       : user.registrationStatus >= 4
         ? 'var(--ink-900)'

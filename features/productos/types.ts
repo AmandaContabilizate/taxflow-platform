@@ -68,6 +68,8 @@ export interface Producto {
   billingUnit: number | null;
   /** Logo del producto: data URL subido desde el backoffice o URL https. Null = sin logo (los servicios usan el del proveedor). */
   logoUrl: string | null;
+  /** Se vende sin acceso al SAT (sin CIEC, e.firma ni constancia). Solo trámites "todos los regímenes" sin futuras. */
+  sellableWithoutSatAccess?: boolean;
   createdAt: string;
   updatedAt: string | null;
   regimes: ProductoRegime[];
@@ -99,6 +101,13 @@ export interface SaveProductoInput {
   logoUrl?: string | null;
   /** El plan con cupo en "todos los regímenes" cobra uno y cubre todos: hay que confirmarlo a propósito. */
   confirmMultiRegimeCoverage?: boolean;
+  /** Se vende sin acceso al SAT. El back lo rechaza si no es un trámite "todos los regímenes" sin futuras. */
+  sellableWithoutSatAccess?: boolean;
+}
+
+/** ¿El producto admite "se vende sin acceso al SAT"? Misma regla que el back (SellableWithoutSatAccessRules). */
+export function canBeSellableWithoutSatAccess(productType: number, regimeScope: number, futureDeclarations: number): boolean {
+  return productType === 1 && regimeScope === 0 && futureDeclarations === 0;
 }
 
 export function productTypeLabel(id: number): string {

@@ -26,6 +26,7 @@ import {
   PROVIDERS,
   type Producto,
   billingPeriodLabel,
+  canBeSellableWithoutSatAccess,
 } from '@/features/productos/types'
 import { getTaxRegimes, type TaxRegime } from '@/features/taxpayers/actions/getTaxRegimes.action'
 import { MONO } from '../constants'
@@ -312,6 +313,7 @@ export function ProductoModal({ open, producto, onClose, onSaved }: Props) {
   const [grantsFreeAddOns, setGrantsFreeAddOns] = useState(false)
   const [canBeGrantedFree, setCanBeGrantedFree] = useState(false)
   const [allowsQuantity, setAllowsQuantity] = useState(false)
+  const [sellableWithoutSatAccess, setSellableWithoutSatAccess] = useState(false)
   const [stripeSub, setStripeSub] = useState('')
   const [stripeOnce, setStripeOnce] = useState('')
   const [providerKey, setProviderKey] = useState('timbrame')
@@ -346,6 +348,7 @@ export function ProductoModal({ open, producto, onClose, onSaved }: Props) {
     setGrantsFreeAddOns(producto?.grantsFreeAddOns ?? false)
     setCanBeGrantedFree(producto?.canBeGrantedFree ?? false)
     setAllowsQuantity(producto?.allowsQuantity ?? false)
+    setSellableWithoutSatAccess(producto?.sellableWithoutSatAccess ?? false)
     setStripeSub(producto?.stripeSubscriptionPriceId ?? '')
     setStripeOnce(producto?.stripeOneTimePriceId ?? '')
     setProviderKey(producto?.providerKey ?? 'timbrame')
@@ -403,6 +406,10 @@ export function ProductoModal({ open, producto, onClose, onSaved }: Props) {
     const regular = Number(regularizationDeclarations) || 0
     if (needsCoverageConfirm && !confirmCoverage)
       return setError('Un plan con declaraciones en "Todos los regímenes" cubre todos los regímenes del cliente al precio de uno. Confírmalo si es a propósito.')
+    // Solo los trámites llevan la casilla; si cambió a plan o servicio se apaga sola.
+    const sellableSinSat = productType === 1 && sellableWithoutSatAccess
+    if (sellableSinSat && !canBeSellableWithoutSatAccess(productType, regimeScope, future))
+      return setError('"Se vende sin acceso al SAT" solo aplica a trámites para todos los regímenes y sin declaraciones a futuro.')
 
     setLoading(true)
     setError(null)
@@ -430,6 +437,7 @@ export function ProductoModal({ open, producto, onClose, onSaved }: Props) {
         billingUnit: isService ? billingUnit : null,
         logoUrl,
         confirmMultiRegimeCoverage: confirmCoverage,
+        sellableWithoutSatAccess: sellableSinSat,
       })
       if (!res.success) return setError(res.error.message)
       // El botón confirma "Guardado" antes de cerrar: el cambio de estado se ve, no solo desaparece.
@@ -569,6 +577,13 @@ export function ProductoModal({ open, producto, onClose, onSaved }: Props) {
               <div className="-mx-3">
                 <Toggle accent={meta.color} checked={canBeGrantedFree} onChange={setCanBeGrantedFree} label="Puede ir gratis con un plan" hint="No se cobra si el carrito trae un plan que libera trámites." />
                 <Toggle accent={meta.color} checked={allowsQuantity} onChange={setAllowsQuantity} label="Admite cantidad" hint="Por ejemplo paquetes de tickets." />
+                <Toggle
+                  accent={meta.color}
+                  checked={sellableWithoutSatAccess}
+                  onChange={setSellableWithoutSatAccess}
+                  label="Se vende sin acceso al SAT"
+                  hint="Sin CIEC, e.firma ni constancia: lo compra quien solo registró su RFC (cita en el SAT, cambio de domicilio, sellos). Requiere 'Todos los regímenes'."
+                />
               </div>
             </Section>
           </div>

@@ -134,6 +134,21 @@ export interface ExpedienteCliente {
   /** Baja (ARCO): 1 activo, 2 baja (Soft), 3 baja definitiva (Hard). */
   accountStatusId: AccountStatusId
   deactivatedAt: string | null
+  /** Quién y por qué de la baja vigente; null si está activo. Opcional: un Reports sin desplegar no lo manda. */
+  baja?: ExpedienteBaja | null
+}
+
+/** Baja vigente (última fila de Users.TaxpayerDeactivation con el estatus actual). */
+export interface ExpedienteBaja {
+  /** Catalogs.DeactivationOrigin: 1 Client, 2 Staff. */
+  originId: number
+  originCode: 'Client' | 'Staff' | string
+  reasonCode: string | null
+  reasonDescription: string | null
+  reasonNote: string | null
+  /** FullName de quien la ejecutó (el propio cliente o el staff). */
+  byName: string | null
+  at: string
 }
 
 /** Catalogs.AccountStatus. */
@@ -141,8 +156,15 @@ export type AccountStatusId = 1 | 2 | 3
 
 export const ACCOUNT_STATUS_LABEL: Record<AccountStatusId, string> = {
   1: 'Activo',
-  2: 'Baja',
-  3: 'Baja definitiva',
+  2: 'Baja Contabilízate',
+  3: 'Baja definitiva Contabilízate',
+}
+
+/** "por el cliente" / "por Fulano" / "por personal interno"; null sin datos de la baja. */
+export function bajaByLabel(baja: ExpedienteBaja | null | undefined): string | null {
+  if (!baja) return null
+  if (baja.originCode === 'Client') return 'por el cliente'
+  return `por ${baja.byName?.trim() || 'personal interno'}`
 }
 
 export interface CiecValidacion {

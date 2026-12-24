@@ -400,6 +400,9 @@ export const API_ROUTES = {
     // Crea contribuyente para cualquier régimen (no limitado a 605); valida CIEC sin
     // descargar constancia, régimen/razón social se completan async. apiType "taxpayers"
     CREATE_BY_CIEC: "/create-by-ciec",
+    // Registra solo el RFC (sin CIEC, e.firma ni constancia) para comprar los trámites que se venden sin
+    // acceso al SAT (cita en el SAT, cambio de domicilio, sellos). No encola robots. apiType "taxpayers"
+    CREATE_WITHOUT_SAT: "/create-without-sat",
     // Crea (o reutiliza) contribuyente por RFC y persiste su e.Firma. apiType "taxpayers"
     CREATE_BY_EFIRMA: "/create-by-efirma",
     AVAILABLE_RFCS: "/available-rfcs",
