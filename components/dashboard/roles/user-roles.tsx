@@ -203,6 +203,8 @@ export function UserRoles({
     if (res.success) {
       router.refresh()
       void refresh()
+    } else if (res.error.redirectTo) {
+      window.location.assign(res.error.redirectTo)
     } else {
       setActionError(res.error.message)
     }

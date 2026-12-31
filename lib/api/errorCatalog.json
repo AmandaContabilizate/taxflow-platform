@@ -215,6 +215,30 @@
     "es": "Tu contraseña actual no es correcta.",
     "en": "Your current password is incorrect."
   },
+  "MFA_REQUIRED": {
+    "es": "Falta el código de verificación. Entra desde app.contabilizate.com.",
+    "en": "A verification code is required. Sign in at app.contabilizate.com."
+  },
+  "MFA_CODE_INVALID": {
+    "es": "El código no es correcto o ya se usó. Espera al siguiente e intenta de nuevo.",
+    "en": "The code is incorrect or already used. Wait for the next one and try again."
+  },
+  "MFA_TICKET_INVALID": {
+    "es": "Pasó mucho tiempo. Inicia sesión de nuevo.",
+    "en": "This step expired. Sign in again."
+  },
+  "MFA_SETUP_REQUIRED": {
+    "es": "Primero liga tu aplicación de códigos.",
+    "en": "Link your authenticator app first."
+  },
+  "MFA_ALREADY_ENABLED": {
+    "es": "Tu cuenta ya tiene una aplicación ligada. Usa el código de esa aplicación.",
+    "en": "Your account already has an app linked. Use the code from that app."
+  },
+  "TOO_MANY_MFA_ATTEMPTS": {
+    "es": "Demasiados códigos incorrectos. Espera 15 minutos.",
+    "en": "Too many incorrect codes. Wait 15 minutes."
+  },
   "STAFF_LOGIN_DISABLED": {
     "es": "El acceso del equipo está cerrado por ahora.",
     "en": "Staff access is closed for now."

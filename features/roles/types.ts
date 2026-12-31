@@ -190,4 +190,6 @@ export interface SwitchRoleResponse {
 export interface RolesError {
   statusCode: number;
   message: string;
+  /** El rol elegido pide el segundo paso: ir a esta pantalla en vez de mostrar un error. */
+  redirectTo?: string;
 }

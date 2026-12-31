@@ -1,4 +1,5 @@
 export { signIn } from "./signIn.action";
+export { setupMfa, verifyMfa } from "./mfa.action";
 export { signUp } from "./signUp.action";
 export { verifyEmailCode } from "./verifyEmailCode.action";
 export { signOut } from "./signOut.action";

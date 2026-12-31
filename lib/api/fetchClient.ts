@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { getBaseUrl, type ApiType } from "./apiUrls";
 import { getErrorMessage, hasErrorCode } from "./errorMessages";
 import { readAuthToken } from "./tokenCookie";
+import { visitorHeaders } from "./visitorHeaders";
 
 // El backend .NET en dev local usa un certificado HTTPS autofirmado.
 // Se desactiva la verificación aquí para garantizar que aplique en development.
@@ -135,6 +136,7 @@ async function request<T>(
     ...(auth ? await buildAuthHeaders() : {}),
     ...(usingFormData ? {} : { "Content-Type": "application/json" }),
     ...(options?.headers ?? {}),
+    ...(await visitorHeaders(apiType)),
   };
 
   let payload: BodyInit | undefined;

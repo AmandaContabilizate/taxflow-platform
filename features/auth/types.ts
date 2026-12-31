@@ -84,6 +84,18 @@ export interface UserInfo {
   phoneMobile?: string;
 }
 
+/** POST /api/auth/mfa/setup */
+export interface MfaSetup {
+  secret: string;
+  otpAuthUri: string;
+  account: string;
+}
+
+export interface MfaError {
+  errorCode?: string;
+  message: string;
+}
+
 export type SignInError = {
   statusCode: number;
   errorCode?: string;

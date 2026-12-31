@@ -5,6 +5,7 @@ import { ApiError, fetchPostPublic, getErrorMessage, hasErrorCode } from "@/lib/
 import { API_ROUTES } from "@/lib/api/apiRoutes";
 import { type Result, err, ok } from "@/lib/common";
 import { PROTECTED_ROUTES } from "@/lib/routes";
+import { mfaRedirectFrom } from "../lib/mfaChallenge";
 import { isDashboardDestination } from "../lib/postLoginCookie";
 import { resolveLoginDestination } from "../lib/resolveLoginDestination";
 import type { SignInSchema } from "../schemas/signIn.schema";
@@ -61,6 +62,13 @@ export async function signIn(
     if (isDashboardDestination(destination)) await markPostLogin();
     return ok(destination);
   } catch (e) {
+    // Contraseña correcta, falta el código: no es un error, se sigue en la pantalla del segundo paso.
+    const secondFactor = await mfaRedirectFrom(e, {
+      rememberMe: credentials.rememberMe,
+      redirectTo: redirectPath,
+    });
+    if (secondFactor) return ok(secondFactor);
+
     if (e instanceof ApiError && e.status === 401) {
       // USER_INACTIVE (IsActive=0), PASSWORD_RESET_REQUIRED (migración insegura) y
       // EMAIL_NOT_CONFIRMED (correo sin confirmar) llegan después de validar la
