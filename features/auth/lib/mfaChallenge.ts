@@ -50,10 +50,6 @@ export async function readMfaChallenge(): Promise<MfaChallenge | null> {
   }
 }
 
-export async function clearMfaChallenge(): Promise<void> {
-  (await cookies()).delete(COOKIE);
-}
-
 /** Si Identity respondió que falta el código, guarda el reto y devuelve a dónde ir; si no, null. */
 export async function mfaRedirectFrom(
   error: unknown,

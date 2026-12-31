@@ -4,7 +4,7 @@ import { decodeJwt } from "jose";
 import { ApiError, fetchPostPublic, getErrorMessage, hasErrorCode } from "@/lib/api";
 import { API_ROUTES } from "@/lib/api/apiRoutes";
 import { type Result, err, ok } from "@/lib/common";
-import { clearMfaChallenge, readMfaChallenge } from "../lib/mfaChallenge";
+import { readMfaChallenge } from "../lib/mfaChallenge";
 import { isDashboardDestination } from "../lib/postLoginCookie";
 import { resolveLoginDestination } from "../lib/resolveLoginDestination";
 import type { LoginResponse, MfaError, MfaSetup } from "../types";
@@ -65,7 +65,8 @@ export async function verifyMfa(
       },
       { rememberMe: challenge.rememberMe },
     );
-    await clearMfaChallenge();
+    // El reto no se borra aquí: Next vuelve a dibujar esta página al cambiar las cookies y, sin reto, la
+    // cerraría antes de mostrar los códigos de respaldo. Vence solo a los 10 minutos y pide un código nuevo.
 
     const { role } = decodeJwt(login.token) as { role?: string };
     const destination = resolveLoginDestination({
