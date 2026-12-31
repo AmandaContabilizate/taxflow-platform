@@ -1,7 +1,7 @@
 'use client'
 
 import { KeyRound, Loader2, Mail, Smartphone } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { sendCredentialEmailCode } from '@/features/taxpayers/actions/sendCredentialEmailCode.action'
 import type { CredentialCheck, CredentialCheckMethod, CredentialCheckOptions } from '@/features/taxpayers/types'
 import { Modal } from '../modal'
@@ -73,6 +73,7 @@ export function CredentialCheckModal({ rfc, subject, options, onCheck, onClose }
   const [busy, setBusy] = useState<'check' | 'email' | null>(null)
   const [sent, setSent] = useState(false)
   const [wait, setWait] = useState(0)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (wait <= 0) return
@@ -83,6 +84,21 @@ export function CredentialCheckModal({ rfc, subject, options, onCheck, onClose }
   const handleClose = () => {
     if (busy !== 'check') onClose()
   }
+
+  // Esc cierra, igual que la X. Mientras comprueba no, para no perder la respuesta.
+  useEffect(() => {
+    if (busy === 'check') return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [busy, onClose])
+
+  // El campo se deshabilita mientras comprueba y pierde el cursor: tras un error se devuelve para reintentar.
+  useEffect(() => {
+    if (error && busy === null) inputRef.current?.focus()
+  }, [error, busy])
 
   const handleMethod = (next: CredentialCheckMethod) => {
     setMethod(next)
@@ -186,6 +202,7 @@ export function CredentialCheckModal({ rfc, subject, options, onCheck, onClose }
               </label>
               <input
                 key={method}
+                ref={inputRef}
                 id="credential-check-value"
                 type={method === 'password' ? 'password' : 'text'}
                 inputMode={method === 'password' ? undefined : 'numeric'}
