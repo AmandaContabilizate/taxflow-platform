@@ -199,6 +199,21 @@ export interface SatPassword {
   ciecState?: number
 }
 
+/** Con qué confirma el personal quién es antes de leer una CIEC o una e.firma (Identity `/credential-access`). */
+export type CredentialCheckMethod = 'password' | 'mfa' | 'email'
+
+/** `value` es la contraseña o el código: vive solo mientras se comprueba, no lo guardes ni lo loguees. */
+export interface CredentialCheck {
+  method: CredentialCheckMethod
+  value: string
+}
+
+export interface CredentialCheckOptions {
+  methods: CredentialCheckMethod[]
+  /** Correo enmascarado, para que la persona sepa dónde buscar el código. */
+  emailHint: string | null
+}
+
 export interface ClientListItem extends TaxpayerListItem {
   declaracionesCompradas: number;
   regularizacionesCompradas: number;

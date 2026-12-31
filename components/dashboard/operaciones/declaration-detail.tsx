@@ -32,6 +32,7 @@ import type {
   ReopenDeclarationResult,
 } from '@/features/operations/types'
 import { getSatPassword } from '@/features/taxpayers/actions/getSatPassword.action'
+import type { CredentialCheck, CredentialCheckOptions } from '@/features/taxpayers/types'
 import { toNumber } from './calc-read'
 import { ComprobantesTab } from './comprobantes-tab'
 import { DeclarationHistory } from './declaration-history'
@@ -45,7 +46,7 @@ import { RecalcCooldownNotice } from './recalc-cooldown-notice'
 import { PRESENTED_CODES, declarationStatusBadge, fmtDate } from '../declaraciones/parts'
 import { DISPLAY, MONO } from '../constants'
 import { useHasPermission } from '../permissions'
-import { Badge, Card, CiecUpdateModal, CiecValidationBadge } from '../ui'
+import { Badge, Card, CiecUpdateModal, CiecValidationBadge, CredentialCheckModal } from '../ui'
 import { useUrlState } from '../url-state'
 
 /* -------------------------------------------------------------------------- */
@@ -134,6 +135,8 @@ const moneyOrDash = (n: number | null | undefined) => (n == null ? '—' : money
  * - La contraseña vive en el estado local de este componente: no se loguea, no
  *   se sube por props ni se guarda en storage.
  * - "Ocultar" la borra del estado; el siguiente "Ver" vuelve a pedirla.
+ * - Cada "Ver" pide confirmar la identidad (contraseña, aplicación o correo). Lo decide y
+ *   lo comprueba el backend: aquí solo se abre la ventana cuando responde que falta.
  * - Sin el claim `Contador.GetSatPassword` el control no se printable.
  */
 function CiecInline({ rfc, ciecState: initialCiecState }: { rfc: string; ciecState?: number | null }) {
@@ -144,6 +147,7 @@ function CiecInline({ rfc, ciecState: initialCiecState }: { rfc: string; ciecSta
   const [copiado, setCopiado] = useState(false)
   const [currentCiecState, setCurrentCiecState] = useState<number | null | undefined>(initialCiecState)
   const [updateModalOpen, setUpdateModalOpen] = useState(false)
+  const [check, setCheck] = useState<CredentialCheckOptions | null>(null)
 
   useEffect(() => {
     setCurrentCiecState(initialCiecState)
@@ -153,6 +157,7 @@ function CiecInline({ rfc, ciecState: initialCiecState }: { rfc: string; ciecSta
     setCiec(null)
     setAviso(null)
     setCopiado(false)
+    setCheck(null)
   }, [rfc])
 
   if (!puedeVerCiec || !rfc) return null
@@ -163,11 +168,18 @@ function CiecInline({ rfc, ciecState: initialCiecState }: { rfc: string; ciecSta
     setCopiado(false)
   }
 
-  const ver = async () => {
+  /** Devuelve el mensaje que debe mostrar la ventana de confirmación, o null si no hay nada que corregir. */
+  const ver = async (confirmation?: CredentialCheck): Promise<string | null> => {
     setLoading(true)
     setAviso(null)
-    const res = await getSatPassword(rfc)
+    const res = await getSatPassword(rfc, confirmation)
     setLoading(false)
+    if (!res.success && confirmation && res.error.errorCode?.includes('STEP_UP')) return res.error.message
+    if (!res.success && res.error.check) {
+      setCheck(res.error.check)
+      return null
+    }
+    setCheck(null)
     if (res.success && res.value.satPassword) {
       setCiec(res.value.satPassword)
       if (res.value.ciecState !== undefined && res.value.ciecState !== null) {
@@ -175,11 +187,12 @@ function CiecInline({ rfc, ciecState: initialCiecState }: { rfc: string; ciecSta
       } else {
         setCurrentCiecState(0)
       }
-      return
+      return null
     }
     setCiec(null)
     setCurrentCiecState(null)
     setAviso(res.success || res.error.statusCode === 404 ? 'Sin CIEC registrada' : 'No disponible')
+    return null
   }
 
   const copiar = async () => {
@@ -257,9 +270,14 @@ function CiecInline({ rfc, ciecState: initialCiecState }: { rfc: string; ciecSta
         rfc={rfc}
         onSuccess={() => {
           setCurrentCiecState(1)
-          if (ciec) void ver()
+          // La que se veía ya no es la vigente. Para ver la nueva hay que volver a confirmar.
+          ocultar()
         }}
       />
+
+      {check && (
+        <CredentialCheckModal rfc={rfc} subject="la CIEC" options={check} onCheck={ver} onClose={() => setCheck(null)} />
+      )}
     </div>
   )
 }

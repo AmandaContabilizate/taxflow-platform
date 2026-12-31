@@ -239,6 +239,30 @@
     "es": "Demasiados códigos incorrectos. Espera 15 minutos.",
     "en": "Too many incorrect codes. Wait 15 minutes."
   },
+  "STEP_UP_REQUIRED": {
+    "es": "Confirma que eres tú para ver este dato.",
+    "en": "Confirm your identity to see this information."
+  },
+  "STEP_UP_INVALID": {
+    "es": "No coincide, ya se usó o ya venció. Revísalo e intenta de nuevo.",
+    "en": "It does not match, was already used or has expired. Check it and try again."
+  },
+  "STEP_UP_METHOD_UNAVAILABLE": {
+    "es": "Esa opción no está disponible en tu cuenta. Elige otra.",
+    "en": "That option is not available for your account. Choose another one."
+  },
+  "TOO_MANY_STEP_UP_ATTEMPTS": {
+    "es": "Demasiados intentos. Espera 15 minutos.",
+    "en": "Too many attempts. Wait 15 minutes."
+  },
+  "TOO_MANY_STEP_UP_EMAILS": {
+    "es": "Ya te enviamos varios códigos. Espera 15 minutos o elige otra opción.",
+    "en": "We already sent you several codes. Wait 15 minutes or choose another option."
+  },
+  "STEP_UP_EMAIL_FAILED": {
+    "es": "No pudimos enviar el correo. Intenta de nuevo o elige otra opción.",
+    "en": "We could not send the email. Try again or choose another option."
+  },
   "STAFF_LOGIN_DISABLED": {
     "es": "El acceso del equipo está cerrado por ahora.",
     "en": "Staff access is closed for now."
