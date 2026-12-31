@@ -199,6 +199,38 @@
     "es": "No se pudo asociar el inicio de sesión externo.",
     "en": "Failed to add external login."
   },
+  "LOGIN_REQUIRED": {
+    "es": "Esta cuenta ya está registrada. Inicia sesión con tu contraseña.",
+    "en": "This account is already registered. Sign in with your password."
+  },
+  "TOO_MANY_REQUESTS": {
+    "es": "Hiciste muchas solicitudes seguidas. Espera unos minutos.",
+    "en": "Too many requests. Please wait a few minutes."
+  },
+  "CURRENT_PASSWORD_REQUIRED": {
+    "es": "Escribe tu contraseña actual.",
+    "en": "Enter your current password."
+  },
+  "INVALID_CURRENT_PASSWORD": {
+    "es": "Tu contraseña actual no es correcta.",
+    "en": "Your current password is incorrect."
+  },
+  "STAFF_LOGIN_DISABLED": {
+    "es": "El acceso del equipo está cerrado por ahora.",
+    "en": "Staff access is closed for now."
+  },
+  "EMAIL_REQUIRED": {
+    "es": "No recibimos tu correo de Google, Facebook o Apple. Regístrate con tu correo.",
+    "en": "We did not receive your email from the provider. Sign up with your email."
+  },
+  "ROLE_CHANGE_FORBIDDEN": {
+    "es": "No puedes hacer este cambio de roles o permisos.",
+    "en": "You cannot make this role or permission change."
+  },
+  "NOT_FOUND": {
+    "es": "No encontramos esa información.",
+    "en": "We could not find that information."
+  },
   "INVALID_CREDENTIALS": {
     "es": "Credenciales inválidas.",
     "en": "Invalid credentials."
@@ -208,8 +240,8 @@
     "en": "Your account is deactivated. Contact support to reactivate it."
   },
   "PASSWORD_RESET_REQUIRED": {
-    "es": "Tu contraseña ya no es segura. Debes recuperarla para poder ingresar.",
-    "en": "Your password is no longer secure. You must recover it to sign in."
+    "es": "Debes crear una contraseña nueva. Te enviamos un correo con las instrucciones.",
+    "en": "You must create a new password. We sent you an email with instructions."
   },
   "EMAIL_NOT_CONFIRMED": {
     "es": "Debes confirmar tu correo antes de iniciar sesión. Solicita un código nuevo.",

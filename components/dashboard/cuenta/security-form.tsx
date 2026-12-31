@@ -10,6 +10,7 @@ import { Btn } from '../ui'
 const MIN_LENGTH = PASSWORD_MIN_LENGTH
 
 export function SecurityForm() {
+  const [current, setCurrent] = useState('')
   const [pwd, setPwd] = useState('')
   const [confirm, setConfirm] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -34,10 +35,11 @@ export function SecurityForm() {
     }
     setSubmitting(true)
     setResult(null)
-    const res = await updatePassword(pwd)
+    const res = await updatePassword(pwd, current)
     setSubmitting(false)
     if (res.success) {
       setResult({ ok: true, text: 'Tu contraseña se actualizó correctamente.' })
+      setCurrent('')
       setPwd('')
       setConfirm('')
     } else {
@@ -54,6 +56,20 @@ export function SecurityForm() {
         <div className="text-[12.5px] mt-0.5" style={{ color: 'var(--ink-500)' }}>
           Elige una nueva contraseña de al menos {MIN_LENGTH} caracteres.
         </div>
+      </div>
+
+      <Field label="Contraseña actual">
+        <input
+          type="password"
+          value={current}
+          onChange={(e) => setCurrent(e.target.value)}
+          autoComplete="current-password"
+          className="w-full px-4 py-2.5 rounded-lg text-[14px] outline-none"
+          style={{ background: 'var(--input)', border: '1px solid var(--border)', color: 'var(--foreground)' }}
+        />
+      </Field>
+      <div className="text-[12px] -mt-2" style={{ color: 'var(--ink-500)' }}>
+        Déjala vacía si siempre entras con Google, Facebook o Apple y no has creado una.
       </div>
 
       <Field label="Nueva contraseña">

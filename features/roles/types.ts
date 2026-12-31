@@ -58,6 +58,11 @@ export interface ClaimCatalogItemDto {
   claimType: string;
   claimValue: string;
   description: string | null;
+  /**
+   * false = permiso con el que se dan permisos (AssignRole, EditRole…): solo se otorga en la base de
+   * datos. Se puede quitar, no poner. Ausente en backends anteriores.
+   */
+  grantable?: boolean;
 }
 
 /** Departamento con sus claims (GET /claims-catalog). */
