@@ -419,7 +419,8 @@ export function RoleEditor({ role, onSaved, onCancel }: RoleEditorProps) {
 
   /** "Todos"/"Quitar" de una pantalla completa o de un solo subdepartamento. */
   function toggleClaims(claims: ClaimCatalogItemDto[]) {
-    const ids = claims.map((c) => c.id)
+    // Los que no se pueden otorgar no entran en "Todos"; "Quitar" sí los quita.
+    const ids = claims.filter((c) => c.grantable !== false || selected.has(c.id)).map((c) => c.id)
     const allOn = ids.every((id) => selected.has(id))
     setSelected((prev) => {
       const next = new Set(prev)
@@ -982,15 +983,17 @@ export function RoleEditor({ role, onSaved, onCancel }: RoleEditorProps) {
                             {g.claims.map((c) => {
                               const active = selected.has(c.id)
                               const action = isActionClaim(claimKey(c))
+                              const locked = c.grantable === false && !active
                               return (
                                 <button
                                   key={`${dep.key}-${c.id}`}
                                   type="button"
                                   onClick={() => toggle(c.id)}
+                                  disabled={locked}
                                   role="switch"
                                   aria-checked={active}
-                                  title={claimKey(c)}
-                                  className="rounded-xl px-3 py-2.5 flex items-center gap-3 text-left cursor-pointer active:scale-[0.99]"
+                                  title={locked ? 'Este permiso solo se otorga directamente en la base de datos' : claimKey(c)}
+                                  className="rounded-xl px-3 py-2.5 flex items-center gap-3 text-left cursor-pointer active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
                                   style={{
                                     // Card activa en verde suave (pedido explícito): el fondo
                                     // refuerza al switch; el borde va mezclado para no saturar.

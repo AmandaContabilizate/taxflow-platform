@@ -4,6 +4,12 @@ import { ApiError, fetchPost } from "@/lib/api";
 import { API_ROUTES } from "@/lib/api/apiRoutes";
 import { type Result, err, ok } from "@/lib/common";
 import type { SignInError } from "../types";
+import { setSessionCookies } from "./setSessionCookies.action";
+
+/** `login` viene cuando la sesión era la de registro: con ella solo se podía capturar estos datos. */
+interface CompleteProfileResponse {
+  login?: { token: string; refreshToken?: string; email?: string; fullName?: string; userId?: string; rfc?: string; expiresAt?: string } | null;
+}
 
 interface CompleteProfileInput {
   fullName: string;
@@ -25,7 +31,7 @@ export async function completeUserProfile(
   input: CompleteProfileInput,
 ): Promise<Result<true, SignInError>> {
   try {
-    await fetchPost<unknown>(
+    const response = await fetchPost<CompleteProfileResponse>(
       API_ROUTES.USERS.COMPLETE_PROFILE,
       {
         Name: input.fullName,
@@ -34,6 +40,9 @@ export async function completeUserProfile(
       },
       "users",
     );
+    if (response?.login?.token) {
+      await setSessionCookies({ ...response.login });
+    }
     return ok(true);
   } catch (e) {
     if (e instanceof ApiError) {

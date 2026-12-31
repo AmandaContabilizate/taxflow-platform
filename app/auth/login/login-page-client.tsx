@@ -294,16 +294,17 @@ export function LoginPageClient({ googleAuthUrl, facebookAuthUrl, appleAuthUrl, 
 
     // La sesión ya quedó establecida por verifyEmailCode; ahora completamos
     // el perfil con los datos capturados en el formulario de registro.
-    if (fullName.trim()) {
-      await completeUserProfile({
-        fullName: fullName.trim(),
-        phone: phone.trim(),
-        referralCode: referralCode.trim() || undefined,
-      });
-    }
+    const profile = fullName.trim()
+      ? await completeUserProfile({
+          fullName: fullName.trim(),
+          phone: phone.trim(),
+          referralCode: referralCode.trim() || undefined,
+        })
+      : null;
 
     setLoading(false);
-    router.push(res.value);
+    // Sin esos datos la sesión solo sirve para capturarlos: cualquier otra pantalla la rechaza.
+    router.push(profile?.success ? res.value : PUBLIC_ROUTES.COMPLETE_PROFILE);
   }
 
   // Reusa SendCode (mismo endpoint que el registro) para reenviar el código.

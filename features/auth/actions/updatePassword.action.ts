@@ -9,9 +9,11 @@ interface UpdatePasswordError {
   message: string;
 }
 
-// Cambia la contraseña del usuario autenticado. El email sale del token.
+// Cambia la contraseña del usuario autenticado. El email sale del token. El backend pide la actual,
+// salvo a quien entra con Google, Facebook o Apple y todavía no tiene una.
 export async function updatePassword(
   newPassword: string,
+  currentPassword?: string,
 ): Promise<Result<true, UpdatePasswordError>> {
   if (!newPassword) {
     return err({ statusCode: 400, message: "La contraseña es obligatoria." });
@@ -20,7 +22,7 @@ export async function updatePassword(
   try {
     await fetchPost<unknown>(
       API_ROUTES.USERS.UPDATE_PASSWORD,
-      { NewPassword: newPassword },
+      { NewPassword: newPassword, CurrentPassword: currentPassword || undefined },
       "users",
     );
     return ok(true);
