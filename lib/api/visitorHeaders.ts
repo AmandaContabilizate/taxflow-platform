@@ -12,7 +12,7 @@ export async function visitorHeaders(apiType: string): Promise<Record<string, st
   try {
     // App Service agrega la IP real al final; lo anterior lo escribe quien hace la petición.
     const ip = (await headers()).get("x-forwarded-for")?.split(",").pop()?.trim();
-    return ip ? { "X-Front-Key": key, "X-Client-IP": ip } : {};
+    return ip ? { "X-Front-Key": key, "X-Visitor-IP": ip } : {};
   } catch {
     return {}; // fuera de una petición (build, tareas)
   }
