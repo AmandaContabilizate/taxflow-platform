@@ -409,6 +409,9 @@ export const API_ROUTES = {
     DEACTIVATION_REASONS: "/deactivation-reasons",
     // Credenciales del contribuyente (tab Credenciales del expediente). apiType "taxpayers"
     SAT_PASSWORD: (rfc: string) => `/sat-password?rfc=${encodeURIComponent(rfc)}`,
+    // El personal confirma quién es antes de leer una CIEC o una e.firma. apiType "taxpayers"
+    CREDENTIAL_EMAIL_CODE: "/credential-access/email-code",
+    CREDENTIAL_VERIFY: "/credential-access/verify",
     RFC_STATUS: (rfc: string) => `/rfc-status?rfc=${encodeURIComponent(rfc)}`,
     COMPLIANCE_OPINION: (rfc: string) =>
       `/compliance-opinion?rfc=${encodeURIComponent(rfc)}`,
