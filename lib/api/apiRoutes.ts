@@ -147,6 +147,10 @@ export const API_ROUTES = {
      * manda en vez de `?token=` porque el JWT del Administrador rebasa el límite de URL (431).
      */
     EXTERNAL_EXCHANGE: "/external-exchange",
+    /** POST auth (Identity), anonimo. `{ ticket }` → `{ secret, otpAuthUri, account }` para ligar la aplicación de códigos. */
+    MFA_SETUP: "/mfa/setup",
+    /** POST auth (Identity), anonimo. `{ ticket, code }` → `{ login, recoveryCodes }` (los de respaldo, solo la primera vez). */
+    MFA_VERIFY: "/mfa/verify",
     /** POST auth (Identity), anonimo. Desactiva la cuenta (isActive = 0) validando email + password. */
     DELETE_ACCOUNT: "/delete-account",
   },

@@ -2,6 +2,7 @@ import { decodeJwt } from "jose";
 import { NextResponse, type NextRequest } from "next/server";
 import { clearSessionCookies, setSessionCookies } from "@/features/auth/actions";
 import { clearPostLogin, markPostLogin } from "@/features/auth/actions/markPostLogin.action";
+import { saveMfaChallenge } from "@/features/auth/lib/mfaChallenge";
 import { isDashboardDestination } from "@/features/auth/lib/postLoginCookie";
 import { resolveLoginDestination } from "@/features/auth/lib/resolveLoginDestination";
 import { resolveSsoLanding } from "@/features/auth/lib/ssoLandingScreen";
@@ -62,6 +63,17 @@ export async function GET(request: NextRequest) {
   const emailChangeBlocked =
     emailChangeBlockedParam == null ? undefined : emailChangeBlockedParam.toLowerCase() === "true";
   const emailChangeBlockedReason = params.get("emailChangeBlockedReason") ?? undefined;
+
+  // Google, Facebook o Apple ya confirmaron la identidad y al personal le falta el código.
+  const mfaTicket = params.get("mfa");
+  if (mfaTicket) {
+    const next = await saveMfaChallenge({
+      ticket: mfaTicket,
+      setupRequired: params.get("setup") === "1",
+      rememberMe: false,
+    });
+    return NextResponse.redirect(new URL(next, resolveRedirectBase(request.url)));
+  }
 
   const code = params.get("code");
   if (!token && code) {

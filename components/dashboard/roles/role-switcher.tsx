@@ -28,6 +28,10 @@ export function RoleSwitcher() {
     setError(null)
     const res = await switchRole(roleId)
     if (!res.success) {
+      if (res.error.redirectTo) {
+        window.location.assign(res.error.redirectTo)
+        return
+      }
       setBusyId(null)
       setError(res.error.message)
       return

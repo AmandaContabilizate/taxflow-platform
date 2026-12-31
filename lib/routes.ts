@@ -18,6 +18,8 @@ export const PUBLIC_ROUTES = {
   FORGOT_PASSWORD: "/auth/forgot-password",
   RESET_PASSWORD: "/auth/reset-password",
   COMPLETE_PROFILE: "/auth/complete-profile",
+  /** Segundo paso del inicio de sesión del personal (código de la aplicación). */
+  SECOND_FACTOR: "/auth/verificacion",
   /** Reporte de la declaración: /reporte?t={token cifrado del correo}. */
   DECLARATION_REPORT: "/reporte",
   /** Pago por transferencia desde el WebView de la app: /pago?t={token corto de canje}. */
@@ -47,6 +49,7 @@ export const PUBLIC_NONAUTH_ROUTES: string[] = [
   PUBLIC_ROUTES.LOGIN_CALLBACK,
   PUBLIC_ROUTES.FORGOT_PASSWORD,
   PUBLIC_ROUTES.RESET_PASSWORD,
+  PUBLIC_ROUTES.SECOND_FACTOR,
   PUBLIC_ROUTES.DECLARATION_REPORT,
   PUBLIC_ROUTES.DELETE_ACCOUNT,
   PUBLIC_ROUTES.PAYMENT,

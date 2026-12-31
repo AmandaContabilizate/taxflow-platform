@@ -532,10 +532,16 @@ interface NavItemProps {
   collapsed?: boolean
 }
 
+// Aparte y no dentro de NavItem: el hook consulta al servidor cada 30 segundos, y en NavItem lo hacía
+// una vez por cada opción del menú (unas 30 por pestaña del personal).
+function UnreadBadge({ className }: { className: string }) {
+  const { unreadCount } = useNotifications();
+  if (unreadCount <= 0) return null;
+  return <span className={className}>{unreadCount > 99 ? '99+' : unreadCount}</span>;
+}
+
 function NavItem({ id, label, Icon, active, onClick, hint, badge, collapsed = false }: NavItemProps) {
   const isNotifications = id === 'centro-notificaciones';
-  const { unreadCount } = useNotifications();
-  const showBadge = isNotifications && unreadCount > 0;
   if (collapsed) {
     return (
       <button
@@ -568,10 +574,8 @@ function NavItem({ id, label, Icon, active, onClick, hint, badge, collapsed = fa
         }}
       >
         <Icon size={18} />
-        {showBadge && (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white shadow-sm animate-pulse">
-            {unreadCount > 99 ? '99+' : unreadCount}
-          </span>
+        {isNotifications && (
+          <UnreadBadge className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white shadow-sm animate-pulse" />
         )}
       </button>
     )
@@ -617,10 +621,8 @@ function NavItem({ id, label, Icon, active, onClick, hint, badge, collapsed = fa
           {hint}
         </span>
       </span>
-      {showBadge && (
-        <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-red-500 text-white shadow-sm animate-pulse flex-shrink-0 ml-1">
-          {unreadCount > 99 ? '99+' : unreadCount}
-        </span>
+      {isNotifications && (
+        <UnreadBadge className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-red-500 text-white shadow-sm animate-pulse flex-shrink-0 ml-1" />
       )}
     </button>
   )

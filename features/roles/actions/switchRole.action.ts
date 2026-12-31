@@ -5,6 +5,7 @@ import { fetchPost } from "@/lib/api";
 import { API_ROUTES } from "@/lib/api/apiRoutes";
 import { type Result, err, ok } from "@/lib/common";
 import { setSessionCookies } from "@/features/auth/actions/setSessionCookies.action";
+import { mfaRedirectFrom } from "@/features/auth/lib/mfaChallenge";
 import { toRolesError } from "../errors";
 import type { RolesError, SwitchRoleResponse } from "../types";
 
@@ -40,6 +41,8 @@ export async function switchRole(
     await setSessionCookies({ token: data.token, expiresAt: data.expiresAt }, { rememberMe });
     return ok(true);
   } catch (e) {
+    const redirectTo = await mfaRedirectFrom(e);
+    if (redirectTo) return err({ statusCode: 403, message: "Falta el código de verificación.", redirectTo });
     return err(toRolesError(e, "No pudimos cambiar el rol activo."));
   }
 }
